@@ -1,12 +1,342 @@
-"""Simulación de una temporada de 14 días con perfiles de jugador.
+"""Simulación de una temporada con perfiles de jugador.
 
-Pendiente (fase 0, paso 4):
-- Perfiles: casual (1 o 2 entradas por día), intensivo (cada hora) e IA
-  (75% del ritmo del casual).
-- Avanzar el reloj por pasos y aplicar las decisiones de cada perfil.
-- Métricas de salida (ver condiciones de la fase 0 en docs/diseno.md):
-  el casual obtiene al menos el 85% del progreso del intensivo; ningún perfil
-  pasa más de 2 días sin poder mejorar algo; los desbloqueos de los niveles 4
-  y 8 son alcanzables en 14 días.
-- Decidir entre encolar el mismo trabajo varias veces o más lugares en la cola.
+Cada perfil entra a ciertas horas (dentro del horario del servidor) y en cada
+entrada juega una sesión con una política fija: cobrar, contestar
+imprevistos, invertir, lavar y encolar trabajos. Usa exactamente las mismas
+reglas que va a usar el servidor.
+
+Por ahora no hay PvP entre perfiles: la simulación mide la economía y los
+trabajos, que es lo que fijan las condiciones de salida de la fase 0.
 """
+
+from __future__ import annotations
+
+import copy
+import random
+from dataclasses import dataclass, field
+from datetime import datetime, timedelta, timezone
+
+from blot.reglas import cola
+from blot.reglas.banda import contratar_secuaz, lugares
+from blot.reglas.economia import (
+    abrir,
+    avanzar,
+    carga_disponible,
+    cobrar,
+    lavar,
+    mejorar,
+    mejorar_cuartel,
+    nivel_maximo_negocio,
+    patrimonio,
+)
+from blot.reglas.estado import AccionInvalida, Jugador, nuevo_jugador
+from blot.reglas.parametros import cargar
+from blot.reglas.produccion import capacidad_lavadero, produccion_deposito, ventas_punto
+from blot.reglas.progresion import energia_maxima, recarga_energia
+from blot.reglas.trabajos import abortar, disponibles, encolar, imprevistos_visibles, responder
+
+INICIO = datetime(2027, 1, 4, tzinfo=timezone.utc)  # lunes; el día 1 arranca a la apertura
+DIA = timedelta(days=1)
+
+
+# --- Perfiles ------------------------------------------------------------
+
+
+@dataclass(frozen=True)
+class Perfil:
+    """Cómo juega alguien: cuándo entra y qué prioriza.
+
+    estrategia:
+        «equilibrada»: invierte en la cadena y trabaja.
+        «trabajos»: solo abre negocios y contrata; toda la energía va a trabajos.
+        «inversion»: mejora todo lo que puede y no hace trabajos.
+    horas: horas fijas de entrada; None = entre `entradas_ia` veces al día, al azar.
+    """
+
+    nombre: str
+    horas: tuple[int, ...] | None
+    estrategia: str = "equilibrada"
+    imprevistos: str = "segura"
+    entradas_ia: tuple[int, int] = (1, 3)
+    es_ia: bool = False
+
+
+def perfiles(params: dict) -> dict[str, Perfil]:
+    abre, cierra = params["temporada"]["horario_servidor"]
+    return {
+        "intensivo": Perfil("intensivo", tuple(range(abre, cierra + 1))),
+        "casual": Perfil("casual", (12, 21)),
+        "casual_1": Perfil("casual_1", (21,)),
+        "ia": Perfil("ia", None, es_ia=True),
+        "trabajos": Perfil("trabajos", (12, 21), estrategia="trabajos"),
+        "inversion": Perfil("inversion", (12, 21), estrategia="inversion"),
+    }
+
+
+def horas_del_dia(perfil: Perfil, rng: random.Random, params: dict) -> list[float]:
+    if perfil.horas is not None:
+        return list(perfil.horas)
+    abre, cierra = params["temporada"]["horario_servidor"]
+    cuantas = rng.randint(*perfil.entradas_ia)
+    return sorted(abre + rng.random() * (cierra - abre) for _ in range(cuantas))
+
+
+# --- Política de una sesión ----------------------------------------------
+
+
+def _opciones_inversion(j: Jugador, estrategia: str, p: dict) -> list[tuple[str, str | None]]:
+    """Inversiones en orden de prioridad para esta sesión."""
+    ops: list[tuple[str, str | None]] = []
+    if j.punto_de_venta is None:
+        ops.append(("abrir", "punto_de_venta"))
+    if j.lavadero is None and j.punto_de_venta is not None:
+        ops.append(("abrir", "lavadero"))
+    if len(j.secuaces) < lugares(j, p) and estrategia != "inversion":
+        ops.append(("contratar", None))
+    if estrategia == "trabajos" or j.punto_de_venta is None:
+        return ops
+    # La cadena: primero el cuello de botella entre depósito y punto de venta.
+    deposito = produccion_deposito(j.deposito.nivel, p)
+    venta = ventas_punto(j.punto_de_venta.nivel, p)
+    cadena = ["deposito", "punto_de_venta"] if deposito <= venta else ["punto_de_venta", "deposito"]
+    ops += [("mejorar", t) for t in cadena]
+    if j.lavadero is not None:
+        ingreso_diario = min(deposito, venta) * 24 * p["economia"]["precio_caja"]
+        if capacidad_lavadero(j.lavadero.nivel, p) < ingreso_diario:
+            ops.insert(0 if estrategia == "inversion" else len(ops), ("mejorar", "lavadero"))
+        else:
+            ops.append(("mejorar", "lavadero"))
+    if estrategia != "inversion" and len(j.secuaces) >= lugares(j, p):
+        ops.append(("cuartel", None))
+    return ops
+
+
+def _costo(op: tuple[str, str | None], j: Jugador, p: dict) -> tuple[int, str, int] | None:
+    """(dinero, moneda, energía) de la operación, o None si ya no se puede hacer."""
+    accion, tipo = op
+    if accion == "abrir":
+        return p["negocios"][tipo]["costo_apertura"], p["negocios"][tipo]["moneda_apertura"], 0
+    if accion == "contratar":
+        return p["secuaces"]["costo_contratacion"], "sucio", 0
+    if accion == "cuartel":
+        c = p["cuartel"]
+        if j.cuartel >= c["niveles"]:
+            return None
+        return c["costo_mejora"][j.cuartel - 1], c["moneda_mejora"], c["energia_mejora"][j.cuartel - 1]
+    n = j.negocio(tipo)
+    if n is None or n.nivel >= nivel_maximo_negocio(p):
+        return None
+    m = next(m for m in p["mejoras"] if m["nivel"] == n.nivel + 1)
+    return m["dinero"], m["moneda"], m["energia"]
+
+
+def _costo_sucio(op: tuple[str, str | None], j: Jugador, p: dict) -> int:
+    costo = _costo(op, j, p)
+    return costo[0] if costo is not None and costo[1] == "sucio" else 0
+
+
+def _energia_reservada(j: Jugador, perfil: Perfil, p: dict) -> int:
+    """Energía de la próxima inversión que ya alcanza en plata (0 si no hay)."""
+    for op in _opciones_inversion(j, perfil.estrategia, p):
+        costo = _costo(op, j, p)
+        if costo is None:
+            continue
+        dinero, moneda, energia = costo
+        if getattr(j, moneda) >= dinero:
+            return energia
+    return 0
+
+
+def _horas_hasta_volver(perfil: Perfil, ahora: datetime, p: dict) -> float:
+    """Cuánto falta para la próxima entrada del perfil (la IA, que entra al azar, asume 12 h)."""
+    if perfil.horas is None:
+        return 12.0
+    hora = ahora.hour + ahora.minute / 60
+    siguientes = [h for h in perfil.horas if h > hora]
+    return (siguientes[0] if siguientes else perfil.horas[0] + 24) - hora
+
+
+def _ejecutar(j: Jugador, op: tuple[str, str | None], ahora: datetime, p: dict) -> Jugador:
+    accion, tipo = op
+    if accion == "abrir":
+        return abrir(j, tipo, ahora, params=p)
+    if accion == "mejorar":
+        return mejorar(j, tipo, ahora, params=p)
+    if accion == "contratar":
+        return contratar_secuaz(j, ahora, params=p)
+    return mejorar_cuartel(j, ahora, params=p)
+
+
+def _invertir(j: Jugador, ahora: datetime, perfil: Perfil, p: dict,
+              mejoras: list[datetime]) -> Jugador:
+    for _ in range(50):
+        for op in _opciones_inversion(j, perfil.estrategia, p):
+            try:
+                j = _ejecutar(j, op, ahora, p)
+            except AccionInvalida:
+                continue
+            mejoras.append(ahora)
+            break
+        else:
+            return j
+    return j
+
+
+def _lavar(j: Jugador, ahora: datetime, perfil: Perfil, p: dict) -> Jugador:
+    """Lava lo que sobra después de guardar sucio para la próxima inversión que lo pide."""
+    reserva = next(
+        (c for op in _opciones_inversion(j, perfil.estrategia, p) if (c := _costo_sucio(op, j, p))),
+        0,
+    )
+    monto = min(carga_disponible(j, params=p), j.sucio - reserva)
+    return lavar(j, monto, ahora, params=p) if monto > 0 else j
+
+
+def _mejor_trabajo(j: Jugador, ahora: datetime, p: dict) -> str | None:
+    """El de mayor nivel; a igual nivel, los contextuales (dan objetos y tienen espera)."""
+    opciones = disponibles(j, ahora, params=p)
+    if not opciones:
+        return None
+    catalogo = p["trabajos"]["catalogo"]
+    return max(opciones, key=lambda n: (catalogo[n]["nivel"], catalogo[n]["contextual"]))
+
+
+def _energia_al_volver(j: Jugador, horas: float, p: dict) -> float:
+    """Energía que va a tener al volver, descontando lo que esperan los trabajos de la cola."""
+    recargada = min(energia_maxima(j, p), j.energia + recarga_energia(j, p) * horas)
+    return recargada - sum(cola.costo_energia(t.nombre, p) for t in cola.en_cola(j))
+
+
+def _encolar(j: Jugador, ahora: datetime, rng: random.Random, perfil: Perfil, p: dict) -> Jugador:
+    """Llena la cola sin gastar la energía que hace falta para la próxima mejora.
+
+    Si al volver no le alcanzaría para la mejora, primero saca de la cola los
+    últimos trabajos que todavía no arrancaron.
+    """
+    reserva = _energia_reservada(j, perfil, p)
+    horas = _horas_hasta_volver(perfil, ahora, p)
+    while cola.en_cola(j) and _energia_al_volver(j, horas, p) < reserva:
+        j = abortar(j, cola.en_cola(j)[-1].id, ahora, params=p)
+    while len(cola.en_cola(j)) < p["trabajos"]["lugares_cola"]:
+        nombre = _mejor_trabajo(j, ahora, p)
+        if nombre is None:
+            break
+        if _energia_al_volver(j, horas, p) - cola.costo_energia(nombre, p) < reserva:
+            break
+        j = encolar(j, nombre, ahora, rng, params=p)
+    return j
+
+
+def sesion(j: Jugador, ahora: datetime, rng: random.Random, perfil: Perfil, p: dict,
+           mejoras: list[datetime]) -> Jugador:
+    """Una entrada al juego: cobrar, imprevistos, invertir, lavar y encolar."""
+    j = cobrar(j, ahora, params=p)
+    for v in imprevistos_visibles(j, ahora, params=p):
+        opcion = "objeto" if "objeto" in v.opciones else perfil.imprevistos
+        j = responder(j, v.trabajo_id, opcion, ahora, params=p)
+    j = _invertir(j, ahora, perfil, p, mejoras)
+    j = _lavar(j, ahora, perfil, p)
+    if perfil.estrategia == "inversion":
+        return j
+    return _encolar(j, ahora, rng, perfil, p)
+
+
+# --- Temporada -----------------------------------------------------------
+
+
+@dataclass
+class Resultado:
+    perfil: str
+    dias: list[dict] = field(default_factory=list)  # foto al cierre de cada día
+    mejoras: list[datetime] = field(default_factory=list)
+    final: Jugador | None = None
+    agotado: bool = False  # terminó la temporada sin nada más en qué invertir
+
+    def dia_nivel(self, nivel: int) -> int | None:
+        return next((d["dia"] for d in self.dias if d["nivel"] >= nivel), None)
+
+    @property
+    def patrimonio(self) -> int:
+        return self.dias[-1]["patrimonio"]
+
+    def dia_agotado(self, inicio: datetime) -> float | None:
+        """Día en que hizo la última inversión posible, si llegó a comprar todo."""
+        if not self.agotado or not self.mejoras:
+            return None
+        return (max(self.mejoras) - inicio).total_seconds() / 86400
+
+    def hueco_maximo(self, inicio: datetime, fin: datetime) -> float:
+        """Días más largos sin invertir mientras quedaba algo por comprar.
+
+        Si compró todo, el tramo final no cuenta: no estaba esperando, no había más.
+        """
+        marcas = [inicio] + sorted(self.mejoras)
+        if not self.agotado:
+            marcas.append(fin)
+        return max((b - a).total_seconds() / 86400 for a, b in zip(marcas, marcas[1:]))
+
+
+def foto(j: Jugador, dia: int, p: dict) -> dict:
+    return {
+        "dia": dia,
+        "patrimonio": patrimonio(j, params=p),
+        "nivel": j.nivel,
+        "respeto": j.respeto,
+        "sucio": j.sucio,
+        "limpio": j.limpio,
+        "deposito": j.deposito.nivel,
+        "punto_de_venta": j.punto_de_venta.nivel if j.punto_de_venta else 0,
+        "lavadero": j.lavadero.nivel if j.lavadero else 0,
+        "cuartel": j.cuartel,
+        "secuaces": len(j.secuaces),
+        "trabajos_ok": sum(j.maestria.values()),
+    }
+
+
+def cierre_del_dia(dia: int, p: dict) -> datetime:
+    return INICIO + (dia - 1) * DIA + timedelta(hours=p["temporada"]["horario_servidor"][1])
+
+
+def simular(perfil: Perfil, *, dias: int | None = None, semilla: int = 0,
+            params: dict | None = None) -> Resultado:
+    p = params or cargar()
+    dias = dias or p["temporada"]["dias"]
+    rng = random.Random(semilla)
+    abre = p["temporada"]["horario_servidor"][0]
+    j = nuevo_jugador(INICIO + timedelta(hours=abre), id=perfil.nombre, es_ia=perfil.es_ia, params=p)
+    res = Resultado(perfil.nombre)
+    for dia in range(1, dias + 1):
+        base = INICIO + (dia - 1) * DIA
+        for hora in horas_del_dia(perfil, rng, p):
+            ahora = base + timedelta(hours=hora)
+            if ahora >= j.actualizado:
+                j = sesion(j, ahora, rng, perfil, p, res.mejoras)
+        j = avanzar(j, cierre_del_dia(dia, p), params=p)
+        res.dias.append(foto(j, dia, p))
+    res.final = j
+    res.agotado = not any(
+        _costo(op, j, p) is not None for op in _opciones_inversion(j, "equilibrada", p)
+    )
+    return res
+
+
+def con_cambios(params: dict, cambios: dict[str, object]) -> dict:
+    """Copia de los parámetros con algunos valores cambiados («seccion.clave» → valor).
+
+    Copia profunda: `cargar()` devuelve siempre el mismo diccionario y no hay
+    que modificarlo.
+    """
+    p = copy.deepcopy(params)
+    for ruta, valor in cambios.items():
+        *secciones, clave = ruta.split(".")
+        destino = p
+        for s in secciones:
+            destino = destino[s]
+        if clave not in destino:
+            raise KeyError(f"no existe el parámetro «{ruta}»")
+        destino[clave] = valor
+    return p
+
+
+def con_cola(params: dict, lugares_cola: int) -> dict:
+    return con_cambios(params, {"trabajos.lugares_cola": lugares_cola})

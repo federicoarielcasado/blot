@@ -27,7 +27,7 @@ minimo_para_atacar = 30
 
 [nivel]
 maximo = 100
-respeto_base = 40                   # provisorio: R0 en «respeto para pasar al nivel n = R0 · n^p»
+respeto_base = 18                   # calibrado (sim, fase 0): el casual llega al nivel 8 el día ~12 de 14
 exponente = 1.7                     # provisorio: p (el diseño lo acota entre 1,5 y 2)
 
 [respeto]

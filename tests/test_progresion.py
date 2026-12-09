@@ -19,7 +19,8 @@ P = cargar()
 
 
 def test_curva_de_respeto():
-    assert respeto_para_nivel(2, P) == round(40 * 2**1.7)
+    nv = P["nivel"]
+    assert respeto_para_nivel(2, P) == round(nv["respeto_base"] * 2 ** nv["exponente"])
     assert respeto_acumulado(1, P) == 0
     assert respeto_acumulado(3, P) == respeto_para_nivel(2, P) + respeto_para_nivel(3, P)
 
