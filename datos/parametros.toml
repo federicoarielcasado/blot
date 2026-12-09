@@ -1,0 +1,134 @@
+# Blot — parámetros del MVP
+# Todos los valores son placeholders hasta que los calibre la simulación (fase 0).
+# Los marcados con "# provisorio" no están en el documento de diseño: los propuso el código
+# y se definen al simular.
+
+[temporada]
+dias = 14
+horario_servidor = [10, 22]        # hora de apertura y cierre (la producción sigue con el servidor cerrado)
+cierre = "22:00"                    # día 14
+
+[jugador]
+poder_base = 10
+kit_efectivo_sucio = 2000
+kit_objetos = { navaja = 1, venda = 2, bomba_humo = 1 }
+
+[energia]
+maximo_inicial = 100
+horas_llenado = 28                  # la recarga por hora es maximo / horas_llenado
+
+[salud]
+maximo = 100
+horas_llenado = 8
+minimo_para_atacar = 30
+
+# --- Economía -------------------------------------------------------------
+
+[economia]
+precio_caja = 40
+comision_lavado = 0.08
+horas_tope_almacen = 24             # el negocio deja de producir con 24 h sin cobrar
+
+[negocios.deposito]                 # cajas por hora, por nivel 1..5
+produccion = [4, 6, 9, 13, 19]
+costo_apertura = 0                  # viene incluido
+
+[negocios.punto_de_venta]           # cajas vendidas por hora
+produccion = [3, 5, 7, 10, 14]
+costo_apertura = 800                # sucio
+
+[negocios.lavadero]                 # pesos lavables por día
+capacidad = [2500, 4000, 6500, 10000, 16000]
+costo_apertura = 1500               # sucio
+
+# Costo de subir AL nivel indicado (índice 0 = nivel 2). Igual para los tres negocios.
+[[mejoras]]
+nivel = 2
+dinero = 1500
+moneda = "sucio"
+energia = 10
+
+[[mejoras]]
+nivel = 3
+dinero = 3000
+moneda = "sucio"
+energia = 15
+
+[[mejoras]]
+nivel = 4
+dinero = 6000
+moneda = "limpio"
+energia = 20
+
+[[mejoras]]
+nivel = 5
+dinero = 12000
+moneda = "limpio"
+energia = 25
+
+[guardia]
+costo_diario = 200                  # sucio
+defiende_siempre = true
+
+[cuartel]
+niveles = 3
+lugares_secuaces = [2, 3, 4]        # provisorio: niveles 2 y 3
+
+[secuaces]
+poder_base = 6
+candidatos_por_dia = 3
+costo_contratacion = 600            # provisorio
+horas_recuperacion_herido = 6       # provisorio
+
+# --- Trabajos -------------------------------------------------------------
+
+[trabajos]
+lugares_cola = 3
+nivel_jugador_desbloqueo = [1, 4, 8]
+miembros_por_nivel = [1, 2, 3]
+duracion_minutos = [[10, 15], [30, 60], [120, 360]]
+energia_por_nivel = [8, 15, 30]     # provisorio
+botin_por_nivel = [[300, 450], [600, 900], [1500, 2200]]   # sucio, rango
+espera_contextual_horas = [12, 24]
+
+[maestria]                          # veces completado por escalón, para trabajos de nivel 1 / 2 / 3
+bronce = [5, 4, 3]                  # -10% de duración
+plata = [15, 10, 6]                 # +10% de botín
+oro = [30, 20, 12]                  # +5% de éxito y revela el objeto del imprevisto
+
+# --- Combate --------------------------------------------------------------
+
+[combate]
+energia_ataque = 10
+energia_golpe = 10
+k = 2
+ventaja_defensor = 1.1
+probabilidad_min = 0.05
+probabilidad_max = 0.95
+escape = 0.70
+reglas_defensa = 2
+
+[objetos]
+adrenalina_ataque = 0.30
+efecto_repetido = 0.50              # segundo uso del mismo objeto en una pelea
+resguardar_caja_botin = 0.50
+resguardar_caja_defensa = -0.20
+
+[pvp]
+rivales_sugeridos = 5
+rango_niveles = 3
+rango_porcentaje = 0.30             # se usa el mayor de los dos
+botin_efectivo_sucio = 0.10
+botin_golpe = 0.50                  # de la caja sin cobrar
+ataques_repetidos = [0.10, 0.06, 0.03, 0.0]
+marca_horas = 3
+marca_botin = 0.50
+tope_derrotas_diarias = 3
+venganza_horas = 24
+novato_nivel = 5
+novato_horas = 48
+
+[ranking]
+peso_sucio_patrimonio = 0.5
+victorias_ia = 0.5
+mostrar = 50
