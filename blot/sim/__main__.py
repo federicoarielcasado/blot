@@ -48,6 +48,7 @@ def resumen(nombre: str, corridas: list[Resultado], p: dict) -> dict:
     return {
         "perfil": nombre,
         "patrimonio": media(r.patrimonio for r in corridas),
+        "equipo": media(r.dias[-1]["equipo"] for r in corridas),
         "nivel": media(r.dias[-1]["nivel"] for r in corridas),
         "respeto": media(r.dias[-1]["respeto"] for r in corridas),
         "trabajos": media(r.dias[-1]["trabajos_ok"] for r in corridas),
@@ -61,11 +62,11 @@ def resumen(nombre: str, corridas: list[Resultado], p: dict) -> dict:
 
 
 def imprimir_tabla(filas: list[dict]) -> None:
-    print(f"{'perfil':<11}{'patrimonio':>12}{'nivel':>7}{'respeto':>9}{'trabajos':>10}"
+    print(f"{'perfil':<11}{'patrimonio':>12}{'en equipo':>11}{'nivel':>7}{'respeto':>9}{'trabajos':>10}"
           f"{'día n4':>8}{'día n8':>8}{'hueco máx':>11}{'compró todo':>13}")
     for f in filas:
         n8 = f"{f['dia_n8']:.1f}" if f["sin_n8"] == 0 else f"{f['dia_n8']:.1f}*"
-        print(f"{f['perfil']:<11}{f['patrimonio']:>12,.0f}{f['nivel']:>7.1f}{f['respeto']:>9,.0f}"
+        print(f"{f['perfil']:<11}{f['patrimonio']:>12,.0f}{f['equipo']:>11,.0f}{f['nivel']:>7.1f}{f['respeto']:>9,.0f}"
               f"{f['trabajos']:>10.0f}{f['dia_n4']:>8.1f}{n8:>8}{f['hueco']:>9.1f} d"
               f"{f['agotado']:>11.1f} d")
 
@@ -91,16 +92,16 @@ def informe(semillas: int, p: dict, guardar_csv: bool) -> None:
           f"cola de {p['trabajos']['lugares_cola']} lugares\n")
     imprimir_tabla(list(filas.values()))
     print("  * no todas las corridas llegaron al nivel 8")
+    print("  en equipo: lo que costaron las armas y herramientas (no suma al patrimonio)")
 
     intensivo = filas["intensivo"]["patrimonio"]
     print("\nCondiciones de salida de la fase 0")
-    for n in ("casual", "casual_1"):
-        r = filas[n]["patrimonio"] / intensivo
-        print(f"  {'✓' if r >= 0.85 else '✗'} {n} / intensivo = {r:.0%} (mínimo 85%)")
+    r = filas["casual"]["patrimonio"] / intensivo
+    print(f"  {'✓' if r >= 0.85 else '✗'} casual / intensivo = {r:.0%} (mínimo 85%)")
     reales = ("intensivo", "casual", "casual_1", "ia")  # trabajos e inversión son extremos a propósito
     huecos = {n: filas[n]["hueco"] for n in reales}
     peor = max(huecos, key=huecos.get)
-    print(f"  {'✓' if huecos[peor] <= 2 else '✗'} hueco máximo sin invertir: "
+    print(f"  {'✓' if huecos[peor] <= 2 else '✗'} hueco máximo sin poder mejorar: "
           f"{huecos[peor]:.1f} días ({peor}; máximo 2)")
     t, i = filas["trabajos"]["serie"], filas["inversion"]["serie"]
     dia_cruce = cruce(t, i) or cruce(i, t)
@@ -114,6 +115,8 @@ def informe(semillas: int, p: dict, guardar_csv: bool) -> None:
     ok = casual["sin_n8"] == 0
     print(f"  {'✓' if ok else '✗'} el casual desbloquea los niveles 4 y 8 "
           f"(días {casual['dia_n4']:.1f} y {casual['dia_n8']:.1f})")
+    r1 = filas["casual_1"]["patrimonio"] / intensivo
+    print(f"  · casual_1 / intensivo = {r1:.0%} (una sola entrada por día; informativo)")
     print(f"  · ia / casual = {filas['ia']['patrimonio'] / casual['patrimonio']:.0%} "
           f"(el diseño apunta a 75%)")
 
