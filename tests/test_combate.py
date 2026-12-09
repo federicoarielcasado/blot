@@ -5,6 +5,7 @@ import pytest
 
 from blot.reglas.banda import armar_guardia, equipar
 from blot.reglas.combate import (
+    botin_posible,
     cerrar,
     iniciar,
     jugar_ronda,
@@ -294,3 +295,35 @@ def test_resguardar_caja_y_llamar_a_la_banda():
 def test_golpe_a_negocio_que_no_tiene():
     with pytest.raises(AccionInvalida):
         iniciar(jugador("a"), jugador("d"), T0, negocio="lavadero")
+
+
+def test_botin_posible_coincide_con_lo_que_se_lleva():
+    atk = replace(nuevo_jugador(T0, id="a", es_ia=True), nivel=5)
+    de = replace(nuevo_jugador(T0, id="d", es_ia=True), nivel=5, sucio=12_345)
+    esperado = botin_posible(atk, de, T0, params=P)
+    assert esperado == int(12_345 * P["pvp"]["ataques_repetidos"][0])
+    atk2, de2, pelea = iniciar(atk, de, T0, params=P)
+    pelea = replace(pelea, final="gana_atacante")
+    _, _, res = cerrar(atk2, de2, pelea, T0, DadoFijo(0.99), params=P)
+    assert res.botin == esperado
+    de = replace(de, punto_de_venta=Negocio(nivel=1, caja=801.0))
+    assert botin_posible(atk, de, T0, "punto_de_venta", params=P) == 400
+    assert botin_posible(atk, de, T0, "lavadero", params=P) == 0
+
+
+def test_golpes_respetan_la_marca_y_el_tope_del_defensor():
+    atk = replace(nuevo_jugador(T0, id="a", es_ia=True), nivel=5)
+    de = replace(nuevo_jugador(T0, id="d", es_ia=True), nivel=5,
+                 punto_de_venta=Negocio(nivel=1, caja=1000.0))
+    assert botin_posible(atk, de, T0, "punto_de_venta", params=P) == 500
+    marcado = replace(de, marca_hasta=T0 + H)
+    assert botin_posible(atk, marcado, T0, "punto_de_venta", params=P) == 250
+    perdidas = tuple(
+        RegistroPelea(f"r{i}", T0 - H, "defensa", "golpe", "perdio", -100)
+        for i in range(P["pvp"]["tope_derrotas_diarias"])
+    )
+    tope = replace(de, historial=perdidas)
+    assert botin_posible(atk, tope, T0, "punto_de_venta", params=P) == 0
+    a2, d2, pelea = iniciar(atk, tope, T0, negocio="punto_de_venta", params=P)
+    _, d3, res = cerrar(a2, d2, pelea, T0, DadoFijo(0.99), params=P)
+    assert res.botin == 0 and d3.punto_de_venta.caja == 1000.0

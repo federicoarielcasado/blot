@@ -407,6 +407,17 @@ def _factor_nivel(propio: int, rival: int, p: dict) -> float:
     return min(hi, max(lo, 1 + v["respeto_por_nivel"] * (rival - propio)))
 
 
+def _factor_defensor(defensor: Jugador, ahora: datetime, p: dict) -> float:
+    """Lo que protege al defensor en ataques y golpes: mitad si está marcado, nada si llegó al tope."""
+    v = p["pvp"]
+    perdidas = sum(1 for r in _recientes(defensor, ahora) if r.rol == "defensa" and r.plata < 0)
+    if perdidas >= v["tope_derrotas_diarias"]:
+        return 0.0
+    if defensor.marca_hasta is not None and defensor.marca_hasta > ahora:
+        return v["marca_botin"]
+    return 1.0
+
+
 def _porcentaje_botin(atacante: Jugador, defensor: Jugador, ahora: datetime, p: dict) -> float:
     """10% del sucio, menos si ya lo atacaste hoy; mitad si está marcado; nada si llegó al tope."""
     v = p["pvp"]
@@ -415,13 +426,32 @@ def _porcentaje_botin(atacante: Jugador, defensor: Jugador, ahora: datetime, p: 
         if r.rival == defensor.id and r.rol == "ataque" and r.tipo == "ataque"
     )
     escala = v["ataques_repetidos"]
-    pct = escala[min(previos, len(escala) - 1)]
-    if defensor.marca_hasta is not None and defensor.marca_hasta > ahora:
-        pct *= v["marca_botin"]
-    perdidas = sum(1 for r in _recientes(defensor, ahora) if r.rol == "defensa" and r.plata < 0)
-    if perdidas >= v["tope_derrotas_diarias"]:
-        pct = 0.0
-    return pct
+    return escala[min(previos, len(escala) - 1)] * _factor_defensor(defensor, ahora, p)
+
+
+def _porcentaje_golpe(defensor: Jugador, ahora: datetime, p: dict) -> float:
+    """50% de la caja sin cobrar, con la marca y el tope del defensor."""
+    return p["pvp"]["botin_golpe"] * _factor_defensor(defensor, ahora, p)
+
+
+def botin_posible(
+    atacante: Jugador,
+    defensor: Jugador,
+    ahora: datetime,
+    negocio: str | None = None,
+    *,
+    params: dict | None = None,
+) -> int:
+    """Lo que se lleva el atacante si gana.
+
+    No cuenta las defensas secretas del rival (resguardar la caja, bomba de humo).
+    """
+    p = params or cargar()
+    defensor = avanzar(defensor, ahora, params=p)
+    if negocio is not None:
+        n = defensor.negocio(negocio)
+        return 0 if n is None else math.floor(n.caja * _porcentaje_golpe(defensor, ahora, p))
+    return math.floor(defensor.sucio * _porcentaje_botin(atacante, defensor, ahora, p))
 
 
 def _herir(j: Jugador, candidatos: tuple[int, ...], ahora: datetime, rng: random.Random,
@@ -467,6 +497,7 @@ def cerrar(
     defensor = avanzar(defensor, ahora, params=p)
     venganza = es_venganza(atacante, defensor, ahora)
     pct_atacante = _porcentaje_botin(atacante, defensor, ahora, p)
+    pct_golpe = _porcentaje_golpe(defensor, ahora, p)
     victorias_previas = sum(
         1 for r in _recientes(atacante, ahora)
         if r.rival == defensor.id and r.rol == "ataque" and r.resultado == "gano"
@@ -488,7 +519,7 @@ def cerrar(
         resguardo = p["objetos"]["resguardar_caja_botin"] if pelea.caja_resguardada else 1.0
         if golpe:
             n = defensor.negocio(pelea.negocio)
-            botin = math.floor(n.caja * v["botin_golpe"] * resguardo * mitad_humo)
+            botin = math.floor(n.caja * pct_golpe * resguardo * mitad_humo)
             n = replace(n, caja=n.caja - botin)
             if final == "gana_atacante" and n.defendido(ahora):
                 n = replace(n, guardia_herido_hasta=ahora + timedelta(hours=c["horas_herida_guardia"]))
