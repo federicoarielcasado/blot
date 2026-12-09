@@ -233,8 +233,18 @@ mal = { tiempo = 0.50 }             # provisorio
 segura = { tiempo = 0.30 }
 con_objeto = {}
 
-[armas]
-de_fuego = ["pistola", "pistola_silenciada", "escopeta_recortada", "escopeta_bombeo", "subfusil", "subfusil_silenciado"]
+# --- Armas ----------------------------------------------------------------
+# poder: lo que suma a quien la lleva (provisorio). Las de línea distinta de «blanca» son de fuego.
+
+[armas.catalogo]
+navaja = { linea = "blanca", nivel = 1, poder = 2 }
+cuchillo = { linea = "blanca", nivel = 2, poder = 3 }
+pistola = { linea = "pistola", nivel = 1, poder = 4 }
+pistola_silenciada = { linea = "pistola", nivel = 2, poder = 5, silenciada = true }
+escopeta_recortada = { linea = "escopeta", nivel = 1, poder = 5 }
+escopeta_bombeo = { linea = "escopeta", nivel = 2, poder = 7 }
+subfusil = { linea = "subfusil", nivel = 1, poder = 6 }
+subfusil_silenciado = { linea = "subfusil", nivel = 2, poder = 7, silenciada = true }
 
 # --- Combate --------------------------------------------------------------
 
@@ -247,6 +257,28 @@ probabilidad_min = 0.05
 probabilidad_max = 0.95
 escape = 0.70
 reglas_defensa = 2
+danio_ronda = 25                    # provisorio: salud que pierde quien pierde la ronda
+moral = 1.0                         # provisorio: el diseño la nombra pero todavía no la define
+venda_salud = 30                    # provisorio
+humo_botin = 0.50                   # bomba de humo del defensor: el atacante se lleva la mitad
+herido_al_perder = 0.50             # provisorio: chance de que un secuaz del que pierde quede herido
+chance_robar_objeto = 0.15          # provisorio: el que gana se lleva un consumible del que pierde
+horas_herida_guardia = 6            # provisorio
+
+# Modificador del arma según el enfoque del atacante (provisorio). El defensor no usa enfoque.
+[combate.enfoques.frontal]
+blanca = 0.8
+pistola = 1.0
+escopeta = 1.2
+subfusil = 1.2
+silenciada = 1.0                    # se multiplica además si el arma es silenciada
+
+[combate.enfoques.sigilo]
+blanca = 1.3
+pistola = 1.0
+escopeta = 0.7
+subfusil = 0.8
+silenciada = 1.3
 
 [objetos]
 adrenalina_ataque = 0.30
@@ -267,8 +299,18 @@ tope_derrotas_diarias = 3
 venganza_horas = 24
 novato_nivel = 5
 novato_horas = 48
+respeto_victoria = 30               # provisorio: se ajusta por la diferencia de nivel
+respeto_por_nivel = 0.10            # provisorio: +10% por cada nivel que el rival te lleva
+respeto_factor = [0.5, 2.0]         # provisorio: tope del ajuste por nivel
+respeto_derrota = 5                 # provisorio: perder suma un poco
+venganza_respeto = 0.50             # provisorio: plus de la venganza
+golpe_respeto = 0.50                # provisorio: un golpe da la mitad que un ataque
 
 [ranking]
 peso_sucio_patrimonio = 0.5
 victorias_ia = 0.5
+poderio_victoria = 10               # provisorio: se ajusta por la diferencia de nivel
+poderio_defensa = 5                 # provisorio
+poderio_golpe = 0.5                 # provisorio: los golpes a negocios suman menos
+poderio_repetido = [1.0, 0.6, 0.3, 0.1]   # provisorio: victorias contra el mismo rival en 24 h
 mostrar = 50

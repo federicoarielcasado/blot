@@ -59,7 +59,10 @@ def cumple_requisito(j: Jugador, nombre: str, p: dict) -> bool:
     if requisito is None:
         return True
     if requisito == "arma_de_fuego":
-        return any(j.inventario.get(a, 0) > 0 for a in p["armas"]["de_fuego"])
+        armas = p["armas"]["catalogo"]
+        return any(
+            j.inventario.get(a, 0) > 0 for a, d in armas.items() if d["linea"] != "blanca"
+        )
     return j.inventario.get(requisito, 0) > 0
 
 

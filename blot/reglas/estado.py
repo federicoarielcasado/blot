@@ -36,6 +36,9 @@ class Negocio:
         depósito: no se usa · punto de venta: sucio · lavadero: limpio.
     invertido: lo pagado entre apertura y mejoras (cuenta para el patrimonio).
     guardia_hasta: hasta cuándo está pago el guardia; None si no tiene.
+    guardia_arma: el arma que lleva el guardia (sale del inventario).
+    guardia_herido_hasta: si un golpe le salió bien al atacante, el guardia
+        queda herido y el negocio está sin defensa hasta esa hora.
     """
 
     nivel: int = 1
@@ -43,10 +46,17 @@ class Negocio:
     caja: float = 0.0
     invertido: int = 0
     guardia_hasta: datetime | None = None
+    guardia_arma: str | None = None
+    guardia_herido_hasta: datetime | None = None
 
     @property
     def tiene_guardia(self) -> bool:
         return self.guardia_hasta is not None
+
+    def defendido(self, t: datetime) -> bool:
+        """Si hay un guardia sano: sin él, el golpe sale bien solo."""
+        herido = self.guardia_herido_hasta is not None and self.guardia_herido_hasta > t
+        return self.tiene_guardia and not herido
 
 
 @dataclass(frozen=True)
@@ -114,6 +124,26 @@ class Trabajo:
 
 
 @dataclass(frozen=True)
+class ReglaDefensa:
+    """«Si pasa X → hago Y». Ver `combate.CONDICIONES` y `combate.ACCIONES`."""
+
+    condicion: str
+    accion: str
+
+
+@dataclass(frozen=True)
+class RegistroPelea:
+    """Una pelea en las últimas 24 h: alimenta ataques repetidos, venganza y topes."""
+
+    rival: str
+    cuando: datetime
+    rol: str  # "ataque" o "defensa"
+    tipo: str  # "ataque" o "golpe"
+    resultado: str  # "gano", "perdio", "escape" o "humo"
+    plata: int  # lo que ganó (positivo) o perdió (negativo) en esa pelea
+
+
+@dataclass(frozen=True)
 class Jugador:
     """Todo lo que las reglas necesitan saber de un jugador."""
 
@@ -135,6 +165,15 @@ class Jugador:
     esperas: dict[str, datetime] = field(default_factory=dict)  # contextuales: disponibles desde
     inventario: dict[str, int] = field(default_factory=dict)
     libreta: frozenset[str] = frozenset()  # imprevistos cuyo objeto ya descubrió
+    id: str = ""
+    es_ia: bool = False
+    creado: datetime | None = None
+    protegido: bool = True  # protección de novato; se pierde antes si ataca a un jugador
+    poderio: float = 0.0
+    equipo: dict[int, str] = field(default_factory=dict)  # miembro → arma
+    defensa: tuple[ReglaDefensa, ...] = ()
+    marca_hasta: datetime | None = None  # «atacado hace poco», visible para todos
+    historial: tuple[RegistroPelea, ...] = ()  # peleas de las últimas 24 h
 
     def negocio(self, tipo: str) -> Negocio | None:
         """El negocio de ese tipo, o None si no está abierto."""
@@ -143,11 +182,21 @@ class Jugador:
         return getattr(self, tipo)
 
 
-def nuevo_jugador(ahora: datetime, *, params: dict | None = None) -> Jugador:
-    """Un jugador recién llegado: kit inicial, barras llenas, solo el depósito y sin banda."""
+def nuevo_jugador(
+    ahora: datetime, *, id: str = "", es_ia: bool = False, params: dict | None = None
+) -> Jugador:
+    """Un jugador recién llegado: kit inicial, barras llenas, solo el depósito y sin banda.
+
+    El jefe arranca con la navaja del kit en la mano.
+    """
     p = params or cargar()
     return Jugador(
         actualizado=ahora,
+        id=id,
+        es_ia=es_ia,
+        creado=ahora,
+        protegido=not es_ia,
+        equipo={JEFE: "navaja"},
         sucio=p["jugador"]["kit_efectivo_sucio"],
         limpio=0,
         energia=float(p["energia"]["maximo_inicial"]),
