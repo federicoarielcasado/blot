@@ -4,6 +4,7 @@
     python -m blot.sim --semillas 20        # promedia 20 temporadas por perfil
     python -m blot.sim --cola 1,2,3,5,8     # experimento de lugares en la cola
     python -m blot.sim --csv                # además guarda la serie diaria en salidas/
+    python -m blot.sim --pvp --semillas 3   # mundo compartido con PvP
 """
 
 from __future__ import annotations
@@ -17,6 +18,7 @@ from datetime import timedelta
 from pathlib import Path
 
 from blot.reglas.parametros import cargar
+from blot.sim.informe_mundo import informe_pvp
 from blot.sim.simulacion import (
     INICIO,
     Resultado,
@@ -147,6 +149,9 @@ def main() -> None:
     ap.add_argument("--semillas", type=int, default=5, help="temporadas por perfil (default 5)")
     ap.add_argument("--cola", type=str, help="lista de lugares de cola a comparar, ej. 1,3,5")
     ap.add_argument("--csv", action="store_true", help="guardar la serie diaria en salidas/")
+    ap.add_argument("--pvp", action="store_true",
+                    help="mundo compartido: todos en el mismo servidor, con y sin PvP")
+    ap.add_argument("--tope", type=int, help="con --pvp: peleas por atacante por día (experimento)")
     ap.add_argument("--param", action="append", default=[], metavar="SECCION.CLAVE=VALOR",
                     help="probar otro valor sin tocar parametros.toml (se puede repetir)")
     args = ap.parse_args()
@@ -159,7 +164,9 @@ def main() -> None:
             cambios[ruta] = tomllib.loads(f"v = {valor}")["v"]
         p = con_cambios(p, cambios)
         print("Parámetros cambiados:", ", ".join(args.param))
-    if args.cola:
+    if args.pvp:
+        informe_pvp(args.semillas, p, args.tope)
+    elif args.cola:
         experimento_cola([int(x) for x in args.cola.split(",")], args.semillas, p)
     else:
         informe(args.semillas, p, args.csv)

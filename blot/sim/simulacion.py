@@ -13,6 +13,7 @@ from __future__ import annotations
 
 import copy
 import random
+from collections.abc import Callable
 from dataclasses import dataclass, field
 from datetime import datetime, timedelta, timezone
 
@@ -211,7 +212,7 @@ def _costo_sucio(op: tuple[str, str | None], j: Jugador, p: dict) -> int:
     return costo[0] if costo is not None and costo[1] == "sucio" else 0
 
 
-def _energia_reservada(j: Jugador, perfil: Perfil, p: dict) -> int:
+def energia_reservada(j: Jugador, perfil: Perfil, p: dict) -> int:
     """Energía de la próxima inversión que ya alcanza en plata (0 si no hay)."""
     for op in _opciones_inversion(j, perfil.estrategia, p):
         costo = _costo(op, j, p)
@@ -291,6 +292,15 @@ def _invertir(j: Jugador, ahora: datetime, perfil: Perfil, p: dict,
     return j
 
 
+def reserva(j: Jugador, perfil: Perfil, moneda: str, p: dict) -> int:
+    """Lo que cuesta, en esa moneda, la próxima inversión que se paga con ella."""
+    for op in _opciones_inversion(j, perfil.estrategia, p):
+        costo_op = _costo(op, j, p)
+        if costo_op is not None and costo_op[1] == moneda:
+            return costo_op[0]
+    return 0
+
+
 def _lavar(j: Jugador, ahora: datetime, perfil: Perfil, p: dict) -> Jugador:
     """Lava lo que sobra después de guardar sucio para la próxima inversión que lo pide."""
     reserva = next(
@@ -352,7 +362,7 @@ def _encolar(j: Jugador, ahora: datetime, rng: random.Random, perfil: Perfil, p:
     Si al volver no le alcanzaría para la mejora, primero saca de la cola los
     últimos trabajos que todavía no arrancaron.
     """
-    reserva = _energia_reservada(j, perfil, p)
+    reserva = energia_reservada(j, perfil, p)
     horas = _horas_hasta_volver(perfil, ahora, p)
     while cola.en_cola(j) and _energia_al_volver(j, horas, p) < reserva:
         j = abortar(j, cola.en_cola(j)[-1].id, ahora, params=p)
@@ -367,10 +377,17 @@ def _encolar(j: Jugador, ahora: datetime, rng: random.Random, perfil: Perfil, p:
 
 
 def sesion(j: Jugador, ahora: datetime, rng: random.Random, perfil: Perfil, p: dict,
-           mejoras: list[datetime]) -> Jugador:
-    """Una entrada al juego: cobrar, imprevistos, médico, invertir, guardias, lavar y encolar."""
+           mejoras: list[datetime],
+           pvp: Callable[[Jugador, datetime], Jugador] | None = None) -> Jugador:
+    """Una entrada al juego: cobrar, imprevistos, médico, invertir, guardias, lavar,
+    pelear (si hay un mundo con rivales) y encolar.
+
+    Se pelea antes de encolar: la banda que sale a un trabajo no pelea.
+    """
     j = cobrar(j, ahora, params=p)
-    for v in imprevistos_visibles(j, ahora, params=p):
+    # De a uno: contestar uno puede gastar el objeto que pedía el siguiente.
+    while visibles := imprevistos_visibles(j, ahora, params=p):
+        v = visibles[0]
         opcion = "objeto" if "objeto" in v.opciones else perfil.imprevistos
         j = responder(j, v.trabajo_id, opcion, ahora, params=p)
     if perfil.estrategia != "inversion":
@@ -380,6 +397,8 @@ def sesion(j: Jugador, ahora: datetime, rng: random.Random, perfil: Perfil, p: d
     j = _lavar(j, ahora, perfil, p)
     if perfil.estrategia == "inversion":
         return j
+    if pvp is not None:
+        j = pvp(j, ahora)
     return _encolar(j, ahora, rng, perfil, p)
 
 
@@ -457,11 +476,21 @@ def simular(perfil: Perfil, *, dias: int | None = None, semilla: int = 0,
             ahora = base + timedelta(hours=hora)
             if ahora >= j.actualizado:
                 j = sesion(j, ahora, rng, perfil, p, res.mejoras)
-        cierre = cierre_del_dia(dia, p)
-        j = avanzar(j, cierre, params=p)
-        if _alcanza_algo(cobrar(j, cierre, params=p), perfil, p):  # sin guardar: solo mira
-            res.alcanzaba.append(cierre)
-        res.dias.append(foto(j, dia, p))
+        j = cerrar_dia(j, dia, perfil, res, p)
+    return terminar(j, res, p)
+
+
+def cerrar_dia(j: Jugador, dia: int, perfil: Perfil, res: Resultado, p: dict) -> Jugador:
+    """Avanza al cierre del servidor y saca la foto del día."""
+    cierre = cierre_del_dia(dia, p)
+    j = avanzar(j, cierre, params=p)
+    if _alcanza_algo(cobrar(j, cierre, params=p), perfil, p):  # sin guardar: solo mira
+        res.alcanzaba.append(cierre)
+    res.dias.append(foto(j, dia, p))
+    return j
+
+
+def terminar(j: Jugador, res: Resultado, p: dict) -> Resultado:
     res.final = j
     res.agotado = not any(
         _costo(op, j, p) is not None for op in _opciones_inversion(j, "equilibrada", p)
