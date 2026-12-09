@@ -16,11 +16,25 @@ kit_objetos = { navaja = 1, venda = 2, bomba_humo = 1 }
 [energia]
 maximo_inicial = 100
 horas_llenado = 28                  # la recarga por hora es maximo / horas_llenado
+aumento_por_nivel = 2               # provisorio: el máximo sube con cada nivel (el llenado sigue en 28 h)
 
 [salud]
 maximo = 100
 horas_llenado = 8
 minimo_para_atacar = 30
+
+# --- Progresión -----------------------------------------------------------
+
+[nivel]
+maximo = 100
+respeto_base = 40                   # provisorio: R0 en «respeto para pasar al nivel n = R0 · n^p»
+exponente = 1.7                     # provisorio: p (el diseño lo acota entre 1,5 y 2)
+
+[respeto]
+trabajo = [20, 50, 120]             # provisorio: por trabajo bien hecho, según su nivel
+fracaso = 0.25                      # provisorio: parte del respeto que da un trabajo que sale mal
+abrir_negocio = 10                  # provisorio
+mejora = 10                         # provisorio: mejorar un negocio o el cuartel
 
 # --- Economía -------------------------------------------------------------
 
@@ -90,18 +104,137 @@ horas_recuperacion_herido = 6       # provisorio
 # --- Trabajos -------------------------------------------------------------
 
 [trabajos]
-lugares_cola = 3
+lugares_cola = 3                    # trabajos esperando; los que están en curso no ocupan lugar
 nivel_jugador_desbloqueo = [1, 4, 8]
-miembros_por_nivel = [1, 2, 3]
+miembros_por_nivel = [1, 2, 3]      # el jefe cuenta como miembro
 duracion_minutos = [[10, 15], [30, 60], [120, 360]]
 energia_por_nivel = [8, 15, 30]     # provisorio
 botin_por_nivel = [[300, 450], [600, 900], [1500, 2200]]   # sucio, rango
-espera_contextual_horas = [12, 24]
+exito_por_nivel = [0.95, 0.85, 0.75]          # provisorio
+imprevistos_por_nivel = [[0, 0], [1, 1], [1, 2]]
+adrenalina_por_nivel = [0.0, 0.10, 0.20]      # provisorio: chance de sacarla como botín
+
+# Catálogo del puerto. Contextuales: espera de 12 o 24 h y botín de objetos de la zona.
+# objetos = chance de cada objeto al salir bien (provisorio).
+
+[trabajos.catalogo.cobrar_deuda]
+nivel = 1
+contextual = false
+
+[trabajos.catalogo.robar_muelle]
+nivel = 1
+contextual = true
+espera_horas = 12
+objetos = { sobre = 0.20 }
+
+[trabajos.catalogo.vender_baul]
+nivel = 1
+contextual = true
+espera_horas = 12
+objetos = { ganzua = 0.15 }
+
+[trabajos.catalogo.extorsionar]
+nivel = 2
+contextual = false
+
+[trabajos.catalogo.traslado_nocturno]
+nivel = 2
+contextual = true
+espera_horas = 12
+objetos = { sobre = 0.30 }
+
+[trabajos.catalogo.robar_auto]
+nivel = 2
+contextual = true
+espera_horas = 24
+objetos = { ganzua = 0.30 }
+
+[trabajos.catalogo.asaltar_camion]
+nivel = 3
+contextual = false
+requiere = "arma_de_fuego"
+
+[trabajos.catalogo.abrir_contenedor]
+nivel = 3
+contextual = true
+espera_horas = 24
+requiere = "taladro"
+objetos = { ganzua = 0.40, sobre = 0.40 }
+
+[trabajos.catalogo.deposito_fiscal]
+nivel = 3
+contextual = true
+espera_horas = 24
+requiere = "tableta"
+objetos = { sobre = 0.50, ganzua = 0.30 }
 
 [maestria]                          # veces completado por escalón, para trabajos de nivel 1 / 2 / 3
 bronce = [5, 4, 3]                  # -10% de duración
 plata = [15, 10, 6]                 # +10% de botín
 oro = [30, 20, 12]                  # +5% de éxito y revela el objeto del imprevisto
+duracion_bronce = -0.10
+botin_plata = 0.10
+exito_oro = 0.05
+
+# --- Imprevistos ----------------------------------------------------------
+# Efectos: tiempo y botin son fracciones (+0.20 = 20% más), herido = alguien vuelve herido,
+# cancela = el trabajo se cae sin devolver energía, cura = se cura un herido del trabajo.
+
+[imprevistos]
+ventana_minutos = 15                # provisorio: si no se contesta, se aplica la segura
+momento = [0.2, 0.7]                # provisorio: fracción de la duración en que aparece
+herida_jefe = 25                    # provisorio: salud que pierde el jefe si vuelve herido
+
+[imprevistos.tipos.patrullero]
+objeto = "sobre"
+riesgo = 0.60
+bien = { tiempo = -0.20 }           # terminan antes (provisorio: 20%)
+mal = { botin = -0.20 }             # provisorio
+segura = { tiempo = 0.20 }
+con_objeto = {}
+
+[imprevistos.tipos.sereno]
+objeto = "bomba_humo"
+riesgo = 0.65
+bien = {}
+mal = { herido = true }
+segura = { botin = -0.15 }
+con_objeto = {}
+
+[imprevistos.tipos.porton]
+objeto = "ganzua"
+riesgo = 0.55
+bien = { botin = 0.20 }             # provisorio
+mal = { botin = -0.25 }             # hace ruido (provisorio)
+segura = { tiempo = 0.25 }
+con_objeto = { botin = 0.20 }       # provisorio
+
+[imprevistos.tipos.perro]
+objeto = "venda"
+riesgo = 0.60
+bien = {}
+mal = { herido = true }
+segura = { cancela = true }
+con_objeto = { cura = true }
+
+[imprevistos.tipos.testigo]
+objeto = "sobre"
+riesgo = 0.70
+bien = {}
+mal = { botin = -0.20 }
+segura = { tiempo = 0.15 }
+con_objeto = {}
+
+[imprevistos.tipos.camion]
+objeto = "ganzua"
+riesgo = 0.50
+bien = {}
+mal = { tiempo = 0.50 }             # provisorio
+segura = { tiempo = 0.30 }
+con_objeto = {}
+
+[armas]
+de_fuego = ["pistola", "pistola_silenciada", "escopeta_recortada", "escopeta_bombeo", "subfusil", "subfusil_silenciado"]
 
 # --- Combate --------------------------------------------------------------
 
