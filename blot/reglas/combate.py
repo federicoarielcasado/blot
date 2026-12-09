@@ -30,6 +30,7 @@ from blot.reglas.estado import (
     ReglaDefensa,
 )
 from blot.reglas.parametros import cargar
+from blot.reglas.produccion import HORAS_DIA, capacidad_lavadero, ventas_punto
 from blot.reglas.progresion import sumar_respeto
 from blot.reglas.tiempo import avanzar
 
@@ -429,6 +430,23 @@ def _porcentaje_botin(atacante: Jugador, defensor: Jugador, ahora: datetime, p: 
     return escala[min(previos, len(escala) - 1)] * _factor_defensor(defensor, ahora, p)
 
 
+def cofre(tipo: str, n: Negocio, p: dict) -> float:
+    """Lo que la caja sin cobrar tiene a salvo de los golpes: las primeras horas a su ritmo."""
+    e = p["economia"]
+    if tipo == "punto_de_venta":
+        por_hora = ventas_punto(n.nivel, p) * e["precio_caja"]
+    elif tipo == "lavadero":
+        por_hora = capacidad_lavadero(n.nivel, p) / HORAS_DIA * (1 - e["comision_lavado"])
+    else:
+        por_hora = 0.0  # el depósito guarda mercadería, no plata
+    return p["pvp"]["cofre_horas"] * por_hora
+
+
+def robable(tipo: str, n: Negocio, p: dict) -> float:
+    """La parte de la caja que un golpe puede tocar."""
+    return max(0.0, n.caja - cofre(tipo, n, p))
+
+
 def _porcentaje_golpe(defensor: Jugador, ahora: datetime, p: dict) -> float:
     """50% de la caja sin cobrar, con la marca y el tope del defensor."""
     return p["pvp"]["botin_golpe"] * _factor_defensor(defensor, ahora, p)
@@ -450,7 +468,9 @@ def botin_posible(
     defensor = avanzar(defensor, ahora, params=p)
     if negocio is not None:
         n = defensor.negocio(negocio)
-        return 0 if n is None else math.floor(n.caja * _porcentaje_golpe(defensor, ahora, p))
+        if n is None:
+            return 0
+        return math.floor(robable(negocio, n, p) * _porcentaje_golpe(defensor, ahora, p))
     return math.floor(defensor.sucio * _porcentaje_botin(atacante, defensor, ahora, p))
 
 
@@ -519,7 +539,7 @@ def cerrar(
         resguardo = p["objetos"]["resguardar_caja_botin"] if pelea.caja_resguardada else 1.0
         if golpe:
             n = defensor.negocio(pelea.negocio)
-            botin = math.floor(n.caja * pct_golpe * resguardo * mitad_humo)
+            botin = math.floor(robable(pelea.negocio, n, p) * pct_golpe * resguardo * mitad_humo)
             n = replace(n, caja=n.caja - botin)
             if final == "gana_atacante" and n.defendido(ahora):
                 n = replace(n, guardia_herido_hasta=ahora + timedelta(hours=c["horas_herida_guardia"]))

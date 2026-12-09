@@ -120,54 +120,67 @@ sale a un trabajo no pelea):
 - En la pelea: adrenalina de entrada, venda con la salud por la mitad y escape
   (con humo si tiene) cuando la próxima ronda perdida lo deja en cero.
 
-Resultados (5 corridas; patrimonio promedio por jugador):
+Resultados con el cofre calibrado (5 corridas; patrimonio promedio por jugador):
 
 | Perfil | Sin PvP | Con PvP | Cambio | Peleas/día | Ganadas | Botín atacando | Botín defendiendo |
 | --- | --- | --- | --- | --- | --- | --- | --- |
-| intensivo | 110.383 | 149.159 | +35% | 3,2 | 69% | +91.371 | −987 |
-| casual | 102.666 | 104.324 | +2% | 0,7 | 60% | +14.314 | −2.523 |
-| casual_1 | 84.168 | 61.857 | −27% | 0,5 | 34% | +2.479 | −38.376 |
-| ia | 90.752 | 83.993 | −7% | 1,0 | 41% | +10.889 | −21.983 |
+| intensivo | 110.383 | 117.383 | +6% | 2,9 | 71% | +30.949 | 0 |
+| casual | 102.666 | 100.391 | −2% | 0,4 | 81% | +4.281 | −2.087 |
+| casual_1 | 84.168 | 84.408 | 0% | 0,2 | 40% | −94 | −8.590 |
+| ia | 90.752 | 85.968 | −5% | 0,9 | 53% | +486 | −4.270 |
 
-- ✗ casual / intensivo = 70% (sin PvP, 93%).
-- ✗ hueco máximo sin poder mejorar: 3,0 días (casual_1).
-- · casual_1 / intensivo = 41%. Lo más que perdió un casual_1 en un día: $13.265.
+- ✓ casual / intensivo = 86% (sin PvP, 93%).
+- ✗ hueco máximo sin poder mejorar: 2,1 días (ia; sin PvP, 1,9). Apenas
+  pasado: la IA entra a horas al azar y pierde algo de plata en golpes.
+- · casual_1 / intensivo = 72%. Lo más que perdió un casual_1 en un día: $5.596.
 
 ### Hallazgos del PvP
 
-1. **El PvP es casi todo golpes (96%).** Un golpe a una caja de 24 horas
-   rinde unos $480 por punto de energía; un trabajo de nivel 2, unos $50. Los
-   ataques al jugador rinden poco porque todos lavan y el limpio está a salvo.
+1. **Sin protección, el PvP era casi todo golpes (96%).** Un golpe a una
+   caja de 24 horas rendía unos $480 por punto de energía; un trabajo de
+   nivel 2, unos $50. Con las reglas originales el intensivo ganaba 35%, el
+   casual quedaba en 70% del intensivo y casual_1 perdía 27% de su patrimonio.
 2. **Gana el que está siempre conectado.** El intensivo cobra cada hora, así
-   que a él casi nunca le conviene golpearlo, y llega primero a las cajas
-   llenas de los demás. Se lleva unos 91 mil por jugador en la temporada.
-3. **Paga el que entra una vez por día.** Su caja se llena durante 24 horas y
-   lo golpean 2 veces por día. El guardia solo (poder 6 + arma) pierde casi
-   siempre contra una banda; lo salva la regla de llamar a la banda cuando la
-   banda está en casa (los atacantes pierden la mitad de los golpes).
-4. **Las palancas de los golpes no alcanzan.** Con 3 corridas cada una:
+   que nunca le conviene golpearlo, y llega primero a las cajas llenas de los
+   demás. Achicar el golpe, encarecerlo en energía o bajar el tope del
+   defensor deja al casual entre 75% y 78%: aunque cada golpe rinda menos,
+   el intensivo sigue llegando primero.
+3. **El cofre de caja protege al que entra poco.** Las primeras horas de
+   caja sin cobrar, a su ritmo de producción, no se pueden robar: con
+   `cofre_horas = 16`, una caja cobrada dos veces por día casi nunca vale un
+   golpe, y una de 24 horas expone solo las últimas 8. Sin cofre casual_1
+   perdía 38 mil por temporada en golpes; con cofre, 8,6 mil.
+4. **Con el cofre, el intensivo pasa a atacar al jugador.** Todos tienen
+   mucho sucio en mano, porque el lavadero no da abasto, y el 10% del sucio
+   rinde. Por eso el cofre solo no alcanza (76–78%) y hubo que bajar también
+   lo que se roba en un ataque a 5% (y 3% y 1,5% los siguientes del día).
 
-| Cambio | casual / intensivo | casual_1 / intensivo |
+| Cambio (3 corridas) | casual / intensivo | casual_1 / intensivo |
 | --- | --- | --- |
-| Ninguno | 71% | 44% |
+| Reglas originales | 71% | 44% |
 | Golpe al 25% de la caja | 78% | 63% |
-| Golpe al 15% de la caja | 77% | 69% |
 | Golpe de 20 o 30 de energía | 77–78% | 62% |
-| 30 de energía y 25% de la caja | 77% | 63% |
 | Tope del defensor en 1 pérdida por día | 75% | 54% |
-| Caja que se llena en 12 h | 64% | 28% |
-| Tope de 2 peleas por atacante por día (experimento, no es regla) | 81% | 52% |
+| Tope de 2 peleas por atacante por día (experimento) | 81% | 52% |
+| Cofre de 8 h | 78% | 60% |
+| Cofre de 16 h | 77% | 66% |
+| Cofre de 12 h y ataque al 5% | 83% | 68% |
+| **Cofre de 16 h y ataque al 5%** | **85%** (86% con 5 corridas) | **73%** |
 
-   Achicar el golpe protege al casual_1 pero el intensivo sigue arriba:
-   aunque cada golpe rinda menos, sigue siendo el primero en llegar.
-5. **La marca y el tope del defensor no cubrían los golpes.** El diseño los
-   define para el defensor en cualquier pelea; ahora se aplican también a los
-   golpes (cambio de reglas en este commit). Casi no mueven los números:
-   cada casual_1 recibe unos 2 golpes por día, por debajo del tope de 3.
+5. **Lo que se roba y lo que se arriesga ya no son iguales.** Ganar un
+   ataque se lleva 5% del sucio del rival; perderlo cuesta 10% del propio
+   (`botin_efectivo_sucio`). Hace que se ataque menos a ciegas; si se quiere
+   simétrico, hay que volver a correr la simulación.
+6. **La marca y el tope del defensor ahora cubren los golpes**, como dice el
+   diseño para el defensor en cualquier pelea. Solos casi no mueven los
+   números: cada casual_1 recibe unos 2 golpes por día, por debajo del tope de 3.
 
 ## Calibrado en esta fase
 
 - `nivel.respeto_base`: de 40 a 18 (con `exponente` 1,7), para que los
   desbloqueos de los niveles 4 y 8 lleguen en 14 días.
+- `pvp.cofre_horas` (nuevo): 16. Las primeras 16 horas de caja sin cobrar no
+  se roban en un golpe.
+- `pvp.ataques_repetidos`: de 10/6/3% a 5/3/1,5% del sucio en mano.
 - Precios del Mercado y del médico: nuevos, todos provisorios
   (`[mercado]` y `precio` en `[armas.catalogo]`).

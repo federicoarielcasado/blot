@@ -5,6 +5,7 @@ import pytest
 
 from blot.reglas.banda import armar_guardia, equipar
 from blot.reglas.combate import (
+    cofre,
     botin_posible,
     cerrar,
     iniciar,
@@ -189,14 +190,18 @@ def test_mas_de_dos_reglas():
 # --- Cierre de un ataque -------------------------------------------------
 
 
-def test_ganar_roba_el_diez_por_ciento_y_marca_al_rival():
+ESCALA = P["pvp"]["ataques_repetidos"]  # lo que se roba del sucio: primer ataque, segundo...
+
+
+def test_ganar_roba_parte_del_sucio_y_marca_al_rival():
     a, d, pelea = pelear(jugador("a"), jugador("d", sucio=1000, limpio=5000), GANA)
     a, d, res = cerrar(a, d, pelea, T0, GANA)
-    assert (res.botin, a.sucio, d.sucio, d.limpio) == (100, 100, 900, 5000)
+    robado = int(1000 * ESCALA[0])
+    assert (res.botin, a.sucio, d.sucio, d.limpio) == (robado, robado, 1000 - robado, 5000)
     assert d.marca_hasta == T0 + 3 * H
     assert a.respeto == 30 and a.poderio == 10
     assert d.respeto == 5
-    assert a.historial[-1].resultado == "gano" and d.historial[-1].plata == -100
+    assert a.historial[-1].resultado == "gano" and d.historial[-1].plata == -robado
 
 
 def test_ataques_repetidos_y_marca_rinden_menos():
@@ -206,7 +211,8 @@ def test_ataques_repetidos_y_marca_rinden_menos():
     a = replace(a, salud=100.0, energia=100.0)
     a, d, pelea = pelear(a, d, GANA)
     a, d, res = cerrar(a, d, pelea, T0, GANA)
-    assert res.botin == int(900 * 0.06 * 0.5)  # segundo ataque del día, y el rival está marcado
+    resto = 1000 - int(1000 * ESCALA[0])
+    assert res.botin == int(resto * ESCALA[1] * 0.5)  # segundo ataque del día, rival marcado
 
 
 def test_tope_del_defensor():
@@ -242,7 +248,7 @@ def test_humo_del_defensor_da_la_mitad():
     )
     a, d, pelea = pelear(jugador("a"), d, GANA)
     a, d, res = cerrar(a, d, pelea, T0, GANA)
-    assert res.botin == 50
+    assert res.botin == int(1000 * ESCALA[0] * P["combate"]["humo_botin"])
     assert a.poderio == 0 and a.respeto == 0
 
 
@@ -258,8 +264,12 @@ def test_secuaz_herido_al_perder():
 # --- Golpes a negocios ---------------------------------------------------
 
 
+COFRE = cofre("punto_de_venta", Negocio(), P)  # lo que un golpe no toca
+
+
 def con_caja(id, guardia=False, **cambios):
-    pv = Negocio(caja=1000.0, guardia_hasta=T0 + 24 * H if guardia else None)
+    """Punto de venta de nivel 1 con $1000 robables por encima del cofre."""
+    pv = Negocio(caja=COFRE + 1000.0, guardia_hasta=T0 + 24 * H if guardia else None)
     return jugador(id, punto_de_venta=pv, **cambios)
 
 
@@ -267,7 +277,7 @@ def test_golpe_sin_guardia_sale_solo():
     a, d, pelea = iniciar(jugador("a"), con_caja("d"), T0, negocio="punto_de_venta")
     assert pelea.final == "gana_atacante" and pelea.rondas == ()
     a, d, res = cerrar(a, d, pelea, T0, GANA)
-    assert (res.botin, a.sucio, d.punto_de_venta.caja) == (500, 500, 500)
+    assert (res.botin, a.sucio, d.punto_de_venta.caja) == (500, 500, COFRE + 500)
     assert a.poderio == 10 * 0.5 and a.respeto == 15
 
 
@@ -306,7 +316,7 @@ def test_botin_posible_coincide_con_lo_que_se_lleva():
     pelea = replace(pelea, final="gana_atacante")
     _, _, res = cerrar(atk2, de2, pelea, T0, DadoFijo(0.99), params=P)
     assert res.botin == esperado
-    de = replace(de, punto_de_venta=Negocio(nivel=1, caja=801.0))
+    de = replace(de, punto_de_venta=Negocio(nivel=1, caja=COFRE + 801.0))
     assert botin_posible(atk, de, T0, "punto_de_venta", params=P) == 400
     assert botin_posible(atk, de, T0, "lavadero", params=P) == 0
 
@@ -314,7 +324,7 @@ def test_botin_posible_coincide_con_lo_que_se_lleva():
 def test_golpes_respetan_la_marca_y_el_tope_del_defensor():
     atk = replace(nuevo_jugador(T0, id="a", es_ia=True), nivel=5)
     de = replace(nuevo_jugador(T0, id="d", es_ia=True), nivel=5,
-                 punto_de_venta=Negocio(nivel=1, caja=1000.0))
+                 punto_de_venta=Negocio(nivel=1, caja=COFRE + 1000.0))
     assert botin_posible(atk, de, T0, "punto_de_venta", params=P) == 500
     marcado = replace(de, marca_hasta=T0 + H)
     assert botin_posible(atk, marcado, T0, "punto_de_venta", params=P) == 250
@@ -326,4 +336,20 @@ def test_golpes_respetan_la_marca_y_el_tope_del_defensor():
     assert botin_posible(atk, tope, T0, "punto_de_venta", params=P) == 0
     a2, d2, pelea = iniciar(atk, tope, T0, negocio="punto_de_venta", params=P)
     _, d3, res = cerrar(a2, d2, pelea, T0, DadoFijo(0.99), params=P)
-    assert res.botin == 0 and d3.punto_de_venta.caja == 1000.0
+    assert res.botin == 0 and d3.punto_de_venta.caja == COFRE + 1000.0
+
+
+def test_el_cofre_protege_las_primeras_horas_de_caja():
+    horas = P["pvp"]["cofre_horas"]
+    pv = Negocio(nivel=2, caja=0.0)
+    por_hora = P["negocios"]["punto_de_venta"]["produccion"][1] * P["economia"]["precio_caja"]
+    assert cofre("punto_de_venta", pv, P) == horas * por_hora
+    atk = replace(nuevo_jugador(T0, id="a", es_ia=True), nivel=5)
+    de = replace(nuevo_jugador(T0, id="d", es_ia=True), nivel=5,
+                 punto_de_venta=replace(pv, caja=horas * por_hora * 0.9))
+    assert botin_posible(atk, de, T0, "punto_de_venta", params=P) == 0  # todo en el cofre
+    lav = Negocio(nivel=1, caja=0.0)
+    e = P["economia"]
+    esperado = horas * P["negocios"]["lavadero"]["capacidad"][0] / 24 * (1 - e["comision_lavado"])
+    assert cofre("lavadero", lav, P) == pytest.approx(esperado)
+    assert cofre("deposito", Negocio(nivel=3), P) == 0
