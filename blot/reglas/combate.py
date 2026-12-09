@@ -87,7 +87,9 @@ def poder_banda(j: Jugador, miembros: list[int], enfoque: str | None, p: dict) -
 
 
 def poder_guardia(n: Negocio, p: dict) -> float:
-    return p["secuaces"]["poder_base"] + poder_arma(n.guardia_arma, None, p)
+    """Base + arma, por la ventaja de defender una posición conocida."""
+    g = p["guardia"]
+    return (g["poder_base"] + poder_arma(n.guardia_arma, None, p)) * g["multiplicador"]
 
 
 # --- Reglas de PvP -------------------------------------------------------
@@ -248,7 +250,8 @@ def iniciar(
                                          final="gana_atacante")
     lado_def = Lado(defensor.id, poder_guardia(n, p), defensor.salud, _objetos_pelea(defensor),
                     tuple(miembros_def))
-    pelea = Pelea("golpe", negocio, lado_atk, lado_def, defensor.defensa, refuerzo=poder_def)
+    refuerzo = poder_def * p["guardia"]["refuerzo_banda"]
+    pelea = Pelea("golpe", negocio, lado_atk, lado_def, defensor.defensa, refuerzo=refuerzo)
     return atacante, defensor, pelea
 
 
@@ -365,10 +368,10 @@ def jugar_ronda(
     if pelea.final == "humo":
         return registrar(pelea, defensa)
 
-    ataque = pelea.atacante.poder * (1 + adrenalina_atk) * c["moral"]
+    ataque = pelea.atacante.poder * (1 + adrenalina_atk)
     poder_def = pelea.defensor.poder + (pelea.refuerzo if pelea.banda_llamada else 0.0)
     resguardo = 1 + p["objetos"]["resguardar_caja_defensa"] if pelea.caja_resguardada else 1.0
-    defensa_total = poder_def * (1 + adrenalina_def) * resguardo * c["moral"]
+    defensa_total = poder_def * (1 + adrenalina_def) * resguardo
     prob = probabilidad_victoria(ataque, defensa_total, params=p)
     gano = rng.random() < prob
 
@@ -430,21 +433,38 @@ def _porcentaje_botin(atacante: Jugador, defensor: Jugador, ahora: datetime, p: 
     return escala[min(previos, len(escala) - 1)] * _factor_defensor(defensor, ahora, p)
 
 
-def cofre(tipo: str, n: Negocio, p: dict) -> float:
-    """Lo que la caja sin cobrar tiene a salvo de los golpes: las primeras horas a su ritmo."""
+def _guardado(tipo: str, n: Negocio) -> float:
+    """La plata del negocio que un golpe puede tocar, antes de lo bajo llave.
+
+    En el punto de venta, la caja sin cobrar. En el lavadero, el sucio cargado
+    que espera lavarse: lo ya lavado es limpio y está a salvo. El depósito
+    guarda mercadería, no plata.
+    """
+    if tipo == "punto_de_venta":
+        return n.caja
+    if tipo == "lavadero":
+        return n.stock
+    return 0.0
+
+
+def bajo_llave(tipo: str, n: Negocio, p: dict) -> float:
+    """Lo que no se roba: las primeras horas de producción sin cobrar, a su ritmo.
+
+    Es un tope: «Bajo llave: $X» muestra el menor entre esto y lo guardado.
+    """
     e = p["economia"]
     if tipo == "punto_de_venta":
         por_hora = ventas_punto(n.nivel, p) * e["precio_caja"]
     elif tipo == "lavadero":
-        por_hora = capacidad_lavadero(n.nivel, p) / HORAS_DIA * (1 - e["comision_lavado"])
+        por_hora = capacidad_lavadero(n.nivel, p) / HORAS_DIA
     else:
-        por_hora = 0.0  # el depósito guarda mercadería, no plata
-    return p["pvp"]["cofre_horas"] * por_hora
+        por_hora = 0.0
+    return min(_guardado(tipo, n), p["pvp"]["bajo_llave_horas"] * por_hora)
 
 
-def robable(tipo: str, n: Negocio, p: dict) -> float:
-    """La parte de la caja que un golpe puede tocar."""
-    return max(0.0, n.caja - cofre(tipo, n, p))
+def expuesto(tipo: str, n: Negocio, p: dict) -> float:
+    """La parte de lo guardado que un golpe puede llevarse."""
+    return _guardado(tipo, n) - bajo_llave(tipo, n, p)
 
 
 def _porcentaje_golpe(defensor: Jugador, ahora: datetime, p: dict) -> float:
@@ -470,7 +490,7 @@ def botin_posible(
         n = defensor.negocio(negocio)
         if n is None:
             return 0
-        return math.floor(robable(negocio, n, p) * _porcentaje_golpe(defensor, ahora, p))
+        return math.floor(expuesto(negocio, n, p) * _porcentaje_golpe(defensor, ahora, p))
     return math.floor(defensor.sucio * _porcentaje_botin(atacante, defensor, ahora, p))
 
 
@@ -539,8 +559,11 @@ def cerrar(
         resguardo = p["objetos"]["resguardar_caja_botin"] if pelea.caja_resguardada else 1.0
         if golpe:
             n = defensor.negocio(pelea.negocio)
-            botin = math.floor(robable(pelea.negocio, n, p) * pct_golpe * resguardo * mitad_humo)
-            n = replace(n, caja=n.caja - botin)
+            botin = math.floor(expuesto(pelea.negocio, n, p) * pct_golpe * resguardo * mitad_humo)
+            if pelea.negocio == "lavadero":
+                n = replace(n, stock=n.stock - botin)  # se lo llevan antes de lavarse
+            else:
+                n = replace(n, caja=n.caja - botin)
             if final == "gana_atacante" and n.defendido(ahora):
                 n = replace(n, guardia_herido_hasta=ahora + timedelta(hours=c["horas_herida_guardia"]))
             defensor = replace(defensor, **{pelea.negocio: n})

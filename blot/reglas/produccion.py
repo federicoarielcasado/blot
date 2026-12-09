@@ -40,6 +40,11 @@ def capacidad_lavadero(nivel: int, params: dict) -> float:
 # --- Continuo ------------------------------------------------------------
 
 
+def multiplicador_ingresos(j: Jugador, p: dict) -> float:
+    """La IA gana menos por venta y por trabajo, para dejarles margen a los jugadores."""
+    return p["ia"]["multiplicador_ingresos"] if j.es_ia else 1.0
+
+
 def continuo(j: Jugador, hasta: datetime, params: dict) -> Jugador:
     """Lleva barras, cadena y lavadero hasta `hasta`, sin eventos en el medio.
 
@@ -86,7 +91,7 @@ def _producir_cadena(j: Jugador, horas: float, p: dict) -> Jugador:
         stock = max(dep.stock, min(d_max, dep.stock + prod * horas))
         return replace(j, deposito=replace(dep, stock=stock))
 
-    precio = p["economia"]["precio_caja"]
+    precio = p["economia"]["precio_caja"] * multiplicador_ingresos(j, p)
     venta = ventas_punto(pv.nivel, p)
     c_max = venta * tope_h * precio
     d, c = dep.stock, pv.caja

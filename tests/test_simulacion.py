@@ -31,9 +31,9 @@ def test_inversion_no_trabaja():
 
 
 def test_con_cambios_no_toca_los_parametros_originales():
-    q = con_cambios(P, {"trabajos.lugares_cola": 8})
-    assert q["trabajos"]["lugares_cola"] == 8
-    assert P["trabajos"]["lugares_cola"] == 3
+    q = con_cambios(P, {"economia.precio_caja": 99})
+    assert q["economia"]["precio_caja"] == 99
+    assert P["economia"]["precio_caja"] == 40
 
 
 def test_hueco_sin_compras_pendientes():

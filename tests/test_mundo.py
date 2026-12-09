@@ -24,7 +24,7 @@ def test_sin_pvp_no_hay_peleas():
 
 
 def test_con_pvp_hay_peleas_y_se_respetan_los_novatos():
-    m = simular_mundo(CHICO, dias=4, semilla=1, params=P)
+    m = simular_mundo(dias=5, semilla=1, params=P)  # el mundo completo: con guardias, hay pocas
     assert m.combates
     apertura = INICIO + timedelta(hours=P["temporada"]["horario_servidor"][0])
     fin_novato = apertura + timedelta(hours=P["pvp"]["novato_horas"])

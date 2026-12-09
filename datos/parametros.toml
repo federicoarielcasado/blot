@@ -87,10 +87,14 @@ energia = 25
 [guardia]
 costo_diario = 200                  # sucio, se paga por día adelantado; si no alcanza, el guardia se va
 defiende_siempre = true
+poder_base = 6                      # como un secuaz
+multiplicador = 5.8                 # calibrado (sim, fase 0): posición defensiva; solo gana ~40% contra una banda de su nivel
+refuerzo_banda = 0.2                # calibrado (sim, fase 0): parte del poder de la banda en casa que suma «llamar a la banda»; ~60%
 
 [cuartel]
 niveles = 3
 lugares_secuaces = [2, 3, 4]        # provisorio: niveles 2 y 3
+lugares_cola = [3, 4, 5]            # trabajos esperando en la cola, por nivel; los que están en curso no ocupan lugar
 costo_mejora = [2000, 5000]         # provisorio: subir a los niveles 2 y 3
 moneda_mejora = "sucio"             # provisorio
 energia_mejora = [10, 15]           # provisorio
@@ -104,12 +108,11 @@ horas_recuperacion_herido = 6       # provisorio
 # --- Trabajos -------------------------------------------------------------
 
 [trabajos]
-lugares_cola = 3                    # trabajos esperando; los que están en curso no ocupan lugar
 nivel_jugador_desbloqueo = [1, 4, 8]
 miembros_por_nivel = [1, 2, 3]      # el jefe cuenta como miembro
 duracion_minutos = [[10, 15], [30, 60], [120, 360]]
 energia_por_nivel = [8, 15, 30]     # provisorio
-botin_por_nivel = [[300, 450], [600, 900], [1500, 2200]]   # sucio, rango
+botin_por_nivel = [[300, 450], [600, 900], [1750, 2500]]   # sucio, rango. Nivel 3: ~25% más por energía que el 2, con la chance de éxito
 exito_por_nivel = [0.95, 0.85, 0.75]          # provisorio
 imprevistos_por_nivel = [[0, 0], [1, 1], [1, 2]]
 adrenalina_por_nivel = [0.0, 0.10, 0.20]      # provisorio: chance de sacarla como botín
@@ -246,7 +249,7 @@ pistola_silenciada = { linea = "pistola", nivel = 2, poder = 5, silenciada = tru
 escopeta_recortada = { linea = "escopeta", nivel = 1, poder = 5, precio = 1800 }
 escopeta_bombeo = { linea = "escopeta", nivel = 2, poder = 7, mejora_de = "escopeta_recortada", precio = 2200 }
 subfusil = { linea = "subfusil", nivel = 1, poder = 6, precio = 2500 }
-subfusil_silenciado = { linea = "subfusil", nivel = 2, poder = 7, silenciada = true, mejora_de = "subfusil", precio = 3000 }
+subfusil_silenciado = { linea = "subfusil", nivel = 2, poder = 8, silenciada = true, mejora_de = "subfusil", precio = 3000 }
 
 # --- Mercado --------------------------------------------------------------
 # Cada puesto acepta un tipo de plata. Precios provisorios.
@@ -259,7 +262,7 @@ moneda = "sucio"                    # armas de nivel 1 y la mejora a nivel 2 (pr
 
 [mercado.ferreteria]
 moneda = "limpio"
-precios = { taladro = 2500, tableta = 4000 }
+precios = { taladro = 5000, tableta = 5000 }   # herramientas de los trabajos de nivel 3
 
 [mercado.farmacia]
 moneda = "limpio"
@@ -283,7 +286,6 @@ probabilidad_max = 0.95
 escape = 0.70
 reglas_defensa = 2
 danio_ronda = 25                    # provisorio: salud que pierde quien pierde la ronda
-moral = 1.0                         # provisorio: el diseño la nombra pero todavía no la define
 venda_salud = 30                    # provisorio
 humo_botin = 0.50                   # bomba de humo del defensor: el atacante se lleva la mitad
 herido_al_perder = 0.50             # provisorio: chance de que un secuaz del que pierde quede herido
@@ -316,8 +318,8 @@ rivales_sugeridos = 5
 rango_niveles = 3
 rango_porcentaje = 0.30             # se usa el mayor de los dos
 botin_efectivo_sucio = 0.10
-botin_golpe = 0.50                  # de la caja sin cobrar
-cofre_horas = 16                    # calibrado (sim PvP, fase 0): las primeras 16 h de caja sin cobrar, a su ritmo, no se roban
+botin_golpe = 0.50                  # de lo expuesto: caja sin cobrar (o sucio cargado en el lavadero) menos lo bajo llave
+bajo_llave_horas = 16               # «Bajo llave»: las primeras 16 h de producción sin cobrar, a su ritmo, no se roban
 ataques_repetidos = [0.05, 0.03, 0.015, 0.0]   # calibrado (sim PvP, fase 0): era 10/6/3%. Lo que pierde el atacante si pierde sigue en botin_efectivo_sucio
 marca_horas = 3
 marca_botin = 0.50
@@ -331,6 +333,9 @@ respeto_factor = [0.5, 2.0]         # provisorio: tope del ajuste por nivel
 respeto_derrota = 5                 # provisorio: perder suma un poco
 venganza_respeto = 0.50             # provisorio: plus de la venganza
 golpe_respeto = 0.50                # provisorio: un golpe da la mitad que un ataque
+
+[ia]
+multiplicador_ingresos = 0.80       # calibrado (sim, fase 0): ventas y botín de la IA; avanza al 75% de un casual
 
 [ranking]
 peso_sucio_patrimonio = 0.5

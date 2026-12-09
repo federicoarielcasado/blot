@@ -13,6 +13,7 @@ from dataclasses import replace
 from datetime import datetime
 
 from blot.reglas.banda import armas_en_uso
+from blot.reglas.catalogo import costo, reventa, se_vende
 from blot.reglas.economia import pagar
 from blot.reglas.estado import JEFE, TIPOS_NEGOCIO, AccionInvalida, Jugador
 from blot.reglas.parametros import cargar
@@ -35,29 +36,11 @@ def puesto(articulo: str, p: dict) -> str | None:
     return None
 
 
-def costo(articulo: str, p: dict) -> int:
-    """Lo que costó en total: un arma de nivel 2 suma su base y la mejora."""
-    arma = p["armas"]["catalogo"].get(articulo)
-    if arma is not None:
-        base = arma.get("mejora_de")
-        return arma["precio"] + (costo(base, p) if base else 0)
-    for nombre in ("ferreteria", "farmacia"):
-        precios = p["mercado"][nombre]["precios"]
-        if articulo in precios:
-            return precios[articulo]
-    raise AccionInvalida(f"«{articulo}» no tiene precio")
-
-
 def mejora_de_arma(arma: str, p: dict) -> str | None:
     """El arma de nivel 2 que sale de mejorar esta (None si no se mejora)."""
     return next(
         (n for n, d in p["armas"]["catalogo"].items() if d.get("mejora_de") == arma), None
     )
-
-
-def se_vende(articulo: str, p: dict) -> bool:
-    """Armas y herramientas sí; venda, bomba de humo y botín no."""
-    return articulo in p["armas"]["catalogo"] or articulo in p["mercado"]["ferreteria"]["precios"]
 
 
 def _moneda_venta(articulo: str, p: dict) -> str:
@@ -135,7 +118,7 @@ def vender(
     libres = j.inventario.get(articulo, 0) - armas_en_uso(j, articulo)
     if cantidad < 1 or libres < cantidad:
         raise AccionInvalida(f"no tenés {cantidad} {articulo} sin usar")
-    monto = math.floor(costo(articulo, p) * p["mercado"]["venta"]) * cantidad
+    monto = reventa(articulo, p) * cantidad
     moneda = _moneda_venta(articulo, p)
     j = _sumar(j, articulo, -cantidad)
     return replace(j, **{moneda: getattr(j, moneda) + monto})

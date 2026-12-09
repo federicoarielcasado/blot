@@ -12,6 +12,7 @@ import math
 from dataclasses import replace
 from datetime import datetime
 
+from blot.reglas.catalogo import valor_equipo
 from blot.reglas.estado import TIPOS_NEGOCIO, AccionInvalida, Jugador, Negocio
 from blot.reglas.parametros import cargar
 from blot.reglas.produccion import DIA, HORAS_DIA, capacidad_lavadero
@@ -167,7 +168,11 @@ def sacar_guardia(j: Jugador, tipo: str, ahora: datetime, *, params: dict | None
 
 
 def patrimonio(j: Jugador, *, params: dict | None = None) -> int:
-    """Limpio + invertido en negocios + la mitad del sucio (porque está en riesgo).
+    """Limpio + invertido en negocios y cuartel + reventa del equipo + la mitad del sucio.
+
+    El sucio pesa la mitad porque está en riesgo. El equipo (armas y
+    herramientas) cuenta por lo que paga el Mercado al venderlo: equiparse no
+    resta.
 
     Lo cargado en el lavadero sigue siendo sucio y lo lavado sin retirar ya es
     limpio: así cargar el lavadero no baja el patrimonio. La caja del punto de
@@ -176,10 +181,15 @@ def patrimonio(j: Jugador, *, params: dict | None = None) -> int:
     p = params or cargar()
     peso = p["ranking"]["peso_sucio_patrimonio"]
     negocios = [n for t in TIPOS_NEGOCIO if (n := j.negocio(t)) is not None]
-    invertido = sum(n.invertido for n in negocios)
+    invertido = sum(n.invertido for n in negocios) + invertido_cuartel(j, p)
     limpio = j.limpio
     sucio = float(j.sucio)
     if j.lavadero is not None:
         limpio += j.lavadero.caja
         sucio += j.lavadero.stock
-    return math.floor(limpio + invertido + peso * sucio + _EPS_PESOS)
+    return math.floor(limpio + invertido + valor_equipo(j, p) + peso * sucio + _EPS_PESOS)
+
+
+def invertido_cuartel(j: Jugador, p: dict) -> int:
+    """Lo pagado en mejoras del cuartel (el nivel 1 viene incluido)."""
+    return sum(p["cuartel"]["costo_mejora"][: j.cuartel - 1])

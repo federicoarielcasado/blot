@@ -35,8 +35,14 @@ from blot.reglas.estado import JEFE, TIPOS_NEGOCIO, AccionInvalida, Jugador, nue
 from blot.reglas.mercado import comprar, costo, curar_secuaz, mejorar_arma, precio_secuaz, se_vende
 from blot.reglas.parametros import cargar
 from blot.reglas.produccion import capacidad_lavadero, produccion_deposito, ventas_punto
-from blot.reglas.progresion import energia_maxima, recarga_energia
-from blot.reglas.trabajos import abortar, disponibles, encolar, imprevistos_visibles, responder
+from blot.reglas.progresion import energia_maxima
+from blot.reglas.trabajos import (
+    disponibles,
+    encolar,
+    fijar_reserva_energia,
+    imprevistos_visibles,
+    responder,
+)
 
 INICIO = datetime(2027, 1, 4, tzinfo=timezone.utc)  # lunes; el día 1 arranca a la apertura
 DIA = timedelta(days=1)
@@ -224,15 +230,6 @@ def energia_reservada(j: Jugador, perfil: Perfil, p: dict) -> int:
     return 0
 
 
-def _horas_hasta_volver(perfil: Perfil, ahora: datetime, p: dict) -> float:
-    """Cuánto falta para la próxima entrada del perfil (la IA, que entra al azar, asume 12 h)."""
-    if perfil.horas is None:
-        return 12.0
-    hora = ahora.hour + ahora.minute / 60
-    siguientes = [h for h in perfil.horas if h > hora]
-    return (siguientes[0] if siguientes else perfil.horas[0] + 24) - hora
-
-
 def _ejecutar(j: Jugador, op: tuple[str, str | None], ahora: datetime, p: dict) -> Jugador:
     accion, tipo = op
     if accion == "abrir":
@@ -350,27 +347,18 @@ def _mejor_trabajo(j: Jugador, ahora: datetime, p: dict) -> str | None:
     return max(opciones, key=lambda n: (catalogo[n]["nivel"], catalogo[n]["contextual"]))
 
 
-def _energia_al_volver(j: Jugador, horas: float, p: dict) -> float:
-    """Energía que va a tener al volver, descontando lo que esperan los trabajos de la cola."""
-    recargada = min(energia_maxima(j, p), j.energia + recarga_energia(j, p) * horas)
-    return recargada - sum(cola.costo_energia(t.nombre, p) for t in cola.en_cola(j))
-
-
 def _encolar(j: Jugador, ahora: datetime, rng: random.Random, perfil: Perfil, p: dict) -> Jugador:
-    """Llena la cola sin gastar la energía que hace falta para la próxima mejora.
+    """Fija la reserva de energía en lo que pide la próxima mejora y llena la cola.
 
-    Si al volver no le alcanzaría para la mejora, primero saca de la cola los
-    últimos trabajos que todavía no arrancaron.
+    La regla de la reserva hace que la cola no arranque trabajos que dejarían
+    al jugador sin la energía de esa mejora.
     """
-    reserva = energia_reservada(j, perfil, p)
-    horas = _horas_hasta_volver(perfil, ahora, p)
-    while cola.en_cola(j) and _energia_al_volver(j, horas, p) < reserva:
-        j = abortar(j, cola.en_cola(j)[-1].id, ahora, params=p)
-    while len(cola.en_cola(j)) < p["trabajos"]["lugares_cola"]:
+    reserva_e = min(energia_reservada(j, perfil, p), energia_maxima(j, p))
+    if j.reserva_energia != reserva_e:
+        j = fijar_reserva_energia(j, reserva_e, ahora, params=p)
+    while len(cola.en_cola(j)) < cola.lugares_cola(j, p):
         nombre = _mejor_trabajo(j, ahora, p)
         if nombre is None:
-            break
-        if _energia_al_volver(j, horas, p) - cola.costo_energia(nombre, p) < reserva:
             break
         j = encolar(j, nombre, ahora, rng, params=p)
     return j
@@ -411,6 +399,7 @@ class Resultado:
     dias: list[dict] = field(default_factory=list)  # foto al cierre de cada día
     mejoras: list[datetime] = field(default_factory=list)
     alcanzaba: list[datetime] = field(default_factory=list)  # cierres en que podía invertir
+    estados: list[Jugador] = field(default_factory=list)  # el jugador al cierre de cada día
     final: Jugador | None = None
     agotado: bool = False  # terminó la temporada sin nada más en qué invertir
 
@@ -487,6 +476,7 @@ def cerrar_dia(j: Jugador, dia: int, perfil: Perfil, res: Resultado, p: dict) ->
     if _alcanza_algo(cobrar(j, cierre, params=p), perfil, p):  # sin guardar: solo mira
         res.alcanzaba.append(cierre)
     res.dias.append(foto(j, dia, p))
+    res.estados.append(j)
     return j
 
 
@@ -517,4 +507,6 @@ def con_cambios(params: dict, cambios: dict[str, object]) -> dict:
 
 
 def con_cola(params: dict, lugares_cola: int) -> dict:
-    return con_cambios(params, {"trabajos.lugares_cola": lugares_cola})
+    """La misma cola en todos los niveles del cuartel (para el experimento de lugares)."""
+    niveles = params["cuartel"]["niveles"]
+    return con_cambios(params, {"cuartel.lugares_cola": [lugares_cola] * niveles})

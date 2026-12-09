@@ -18,6 +18,7 @@ from datetime import timedelta
 from pathlib import Path
 
 from blot.reglas.parametros import cargar
+from blot.sim.calibracion import tasas_guardia
 from blot.sim.informe_mundo import informe_pvp
 from blot.sim.simulacion import (
     INICIO,
@@ -91,16 +92,16 @@ def informe(semillas: int, p: dict, guardar_csv: bool) -> None:
     dias = p["temporada"]["dias"]
 
     print(f"\nTemporada de {dias} días · {semillas} corrida(s) por perfil · "
-          f"cola de {p['trabajos']['lugares_cola']} lugares\n")
+          f"cola de {'/'.join(map(str, p['cuartel']['lugares_cola']))} lugares según el cuartel\n")
     imprimir_tabla(list(filas.values()))
     print("  * no todas las corridas llegaron al nivel 8")
-    print("  en equipo: lo que costaron las armas y herramientas (no suma al patrimonio)")
+    print("  en equipo: lo que costaron las armas y herramientas (el patrimonio suma la mitad, su reventa)")
 
     intensivo = filas["intensivo"]["patrimonio"]
     print("\nCondiciones de salida de la fase 0")
     r = filas["casual"]["patrimonio"] / intensivo
     print(f"  {'✓' if r >= 0.85 else '✗'} casual / intensivo = {r:.0%} (mínimo 85%)")
-    reales = ("intensivo", "casual", "casual_1", "ia")  # trabajos e inversión son extremos a propósito
+    reales = ("intensivo", "casual", "casual_1")  # la IA queda fuera; trabajos e inversión son extremos
     huecos = {n: filas[n]["hueco"] for n in reales}
     peor = max(huecos, key=huecos.get)
     print(f"  {'✓' if huecos[peor] <= 2 else '✗'} hueco máximo sin poder mejorar: "
@@ -118,7 +119,7 @@ def informe(semillas: int, p: dict, guardar_csv: bool) -> None:
     print(f"  {'✓' if ok else '✗'} el casual desbloquea los niveles 4 y 8 "
           f"(días {casual['dia_n4']:.1f} y {casual['dia_n8']:.1f})")
     r1 = filas["casual_1"]["patrimonio"] / intensivo
-    print(f"  · casual_1 / intensivo = {r1:.0%} (una sola entrada por día; informativo)")
+    print(f"  {'✓' if r1 >= 0.75 else '✗'} casual_1 / intensivo = {r1:.0%} (una entrada por día; mínimo 75%)")
     print(f"  · ia / casual = {filas['ia']['patrimonio'] / casual['patrimonio']:.0%} "
           f"(el diseño apunta a 75%)")
 
@@ -151,6 +152,8 @@ def main() -> None:
     ap.add_argument("--csv", action="store_true", help="guardar la serie diaria en salidas/")
     ap.add_argument("--pvp", action="store_true",
                     help="mundo compartido: todos en el mismo servidor, con y sin PvP")
+    ap.add_argument("--guardia", action="store_true",
+                    help="cuántos golpes gana el guardia de un casual, solo y con la banda")
     ap.add_argument("--tope", type=int, help="con --pvp: peleas por atacante por día (experimento)")
     ap.add_argument("--param", action="append", default=[], metavar="SECCION.CLAVE=VALOR",
                     help="probar otro valor sin tocar parametros.toml (se puede repetir)")
@@ -164,7 +167,11 @@ def main() -> None:
             cambios[ruta] = tomllib.loads(f"v = {valor}")["v"]
         p = con_cambios(p, cambios)
         print("Parámetros cambiados:", ", ".join(args.param))
-    if args.pvp:
+    if args.guardia:
+        t = tasas_guardia(p)
+        print(f"Guardia contra una banda de su nivel: solo gana {t['solo']:.0%} (meta 40%), "
+              f"con la banda {t['con_banda']:.0%} (meta 60%)")
+    elif args.pvp:
         informe_pvp(args.semillas, p, args.tope)
     elif args.cola:
         experimento_cola([int(x) for x in args.cola.split(",")], args.semillas, p)

@@ -9,7 +9,7 @@ from datetime import timedelta
 from blot.sim.mundo import MEZCLA, Mundo, simular_mundo
 from blot.sim.simulacion import INICIO, cierre_del_dia
 
-REALES = ("intensivo", "casual", "casual_1", "ia")
+REALES = ("intensivo", "casual", "casual_1")  # la condición del hueco deja afuera a la IA
 
 
 def _media(valores) -> float:
@@ -84,7 +84,7 @@ def informe_pvp(semillas: int, p: dict, tope: int | None = None) -> None:
               f"{f['botin_atk']:>11,.0f}{f['botin_def']:>11,.0f}{f['recibidas_dia']:>10.1f}"
               f"{f['perdidas_dia']:>10.1f}")
     print("  botín atk / def: plata neta por jugador en la temporada, atacando y defendiendo")
-    print("  equipo: lo que costaron armas y herramientas (no suma al patrimonio)")
+    print("  equipo: lo que costaron armas y herramientas (el patrimonio suma la mitad, su reventa)")
 
     print("\nCondiciones de salida con PvP")
     r = f_con["casual"]["patrimonio"] / f_con["intensivo"]["patrimonio"]
@@ -95,6 +95,6 @@ def informe_pvp(semillas: int, p: dict, tope: int | None = None) -> None:
     print(f"  {'✓' if huecos[peor] <= 2 else '✗'} hueco máximo sin poder mejorar: "
           f"{huecos[peor]:.1f} días ({peor}; máximo 2)")
     r1 = f_con["casual_1"]["patrimonio"] / f_con["intensivo"]["patrimonio"]
-    print(f"  · casual_1 / intensivo = {r1:.0%} (informativo)")
+    print(f"  · casual_1 / intensivo = {r1:.0%} (con PvP; la condición de 75% es sin PvP)")
     monto, quien = _peor_dia(con, "casual_1")
     print(f"  · lo más que perdió un casual_1 en un día: ${monto:,} ({quien})")

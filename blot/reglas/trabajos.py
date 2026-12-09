@@ -14,7 +14,7 @@ import random
 from dataclasses import dataclass, replace
 from datetime import datetime
 
-from blot.reglas import cola
+from blot.reglas import cola, progresion
 from blot.reglas.estado import AccionInvalida, Dados, ImprevistoPlan, Jugador, Trabajo
 from blot.reglas.parametros import cargar
 from blot.reglas.tiempo import avanzar
@@ -83,11 +83,25 @@ def encolar(
     motivo = motivo_no_disponible(j, nombre, ahora, p)
     if motivo is not None:
         raise AccionInvalida(motivo)
-    if len(cola.en_cola(j)) >= p["trabajos"]["lugares_cola"]:
+    if len(cola.en_cola(j)) >= cola.lugares_cola(j, p):
         raise AccionInvalida("la cola está llena")
     tr = Trabajo(id=j.proximo_id, nombre=nombre, dados=tirar_dados(nombre, rng, p))
     j = replace(j, trabajos=j.trabajos + (tr,), proximo_id=j.proximo_id + 1)
     return avanzar(j, ahora, params=p)  # arranca ya si puede
+
+
+def fijar_reserva_energia(
+    j: Jugador, reserva: float, ahora: datetime, *, params: dict | None = None
+) -> Jugador:
+    """Ajuste «Reserva de energía»: la cola no arranca un trabajo que deje la energía por debajo.
+
+    Por defecto es 0. Sirve para juntar la energía de una mejora sin vaciar la cola.
+    """
+    p = params or cargar()
+    j = avanzar(j, ahora, params=p)
+    if not 0 <= reserva <= progresion.energia_maxima(j, p):
+        raise AccionInvalida("la reserva tiene que estar entre 0 y el máximo de energía")
+    return avanzar(replace(j, reserva_energia=float(reserva)), ahora, params=p)  # bajarla destraba
 
 
 def abortar(j: Jugador, trabajo_id: int, ahora: datetime, *, params: dict | None = None) -> Jugador:

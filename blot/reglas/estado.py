@@ -165,6 +165,7 @@ class Jugador:
     esperas: dict[str, datetime] = field(default_factory=dict)  # contextuales: disponibles desde
     inventario: dict[str, int] = field(default_factory=dict)
     libreta: frozenset[str] = frozenset()  # imprevistos cuyo objeto ya descubrió
+    reserva_energia: float = 0.0  # la cola no arranca trabajos que la dejen por debajo de esto
     id: str = ""
     es_ia: bool = False
     creado: datetime | None = None

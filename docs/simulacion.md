@@ -8,6 +8,7 @@ python -m blot.sim --param nivel.respeto_base=25 --param nivel.exponente=1.5
 python -m blot.sim --csv                    # serie diaria de patrimonio en salidas/
 python -m blot.sim --pvp --semillas 5       # mundo compartido, con y sin PvP
 python -m blot.sim --pvp --tope 2           # experimento: tope de peleas por atacante por día
+python -m blot.sim --guardia                # cuántos golpes gana el guardia, solo y con la banda
 ```
 
 `--param` prueba valores sin tocar `datos/parametros.toml`.
@@ -175,12 +176,71 @@ Resultados con el cofre calibrado (5 corridas; patrimonio promedio por jugador):
    diseño para el defensor en cualquier pelea. Solos casi no mueven los
    números: cada casual_1 recibe unos 2 golpes por día, por debajo del tope de 3.
 
+## Segunda corrida: decisiones de la calibración de la fase 0
+
+Con las decisiones del documento de diseño («Calibración de la fase 0»):
+patrimonio con cuartel y reventa del equipo, «bajo llave» de 16 h, golpe al
+lavadero solo sobre el sucio cargado, cola de 3/4/5 con el cuartel y reserva
+de energía, herramientas a $5.000, botín de nivel 3 recalibrado, subfusil
+silenciado con poder 8 y sin moral. La política usa la reserva de energía en
+lugar de abortar trabajos.
+
+Sin PvP (10 corridas):
+
+| Perfil | Patrimonio | Nivel | Día nivel 8 | Hueco máx. |
+| --- | --- | --- | --- | --- |
+| intensivo | 131.020 | 8,7 | 11,0 | 1,7 d |
+| casual | 123.748 | 8,4 | 10,9 | 2,0 d |
+| casual_1 | 111.335 | 8,3 | 11,9 | 1,0 d |
+| ia | 92.187 | 8,6 | 10,8 | 2,4 d (fuera de la condición) |
+
+Con PvP (5 corridas): intensivo 141.179, casual 121.012, casual_1 103.519, ia 89.346.
+
+Condiciones de salida:
+
+- ✓ casual / intensivo = 94% sin PvP y 86% con PvP (mínimo 85%).
+- ✓ casual_1 / intensivo = 85% sin PvP (mínimo 75%); 73% con PvP.
+- ✓ hueco máximo sin poder mejorar: 2,0 días (casual), con y sin PvP.
+- ✓ trabajos e inversión se cruzan el día 6.
+- ✓ el casual desbloquea los niveles 4 y 8 (días 2 y 10,9).
+- ✓ ia / casual = 74% (meta 75%).
+
+Calibraciones de esta corrida:
+
+- **IA**: `ia.multiplicador_ingresos` = 0,80 (ventas y botín de trabajos).
+  Con 0,85 rendía 80% del casual; con 0,80, 74–75%.
+- **Guardia**: `guardia.multiplicador` = 5,8 y `guardia.refuerzo_banda` = 0,2.
+  Contra una banda de su nivel (el casual contra sí mismo, días 3 a 14), el
+  guardia solo gana 39% y con la banda en casa 61%. Un poder base más alto no
+  alcanzaba: una banda armada de 5 tiene unas 5 veces el poder de un guardia,
+  y la pelea por rondas amplifica la diferencia. Por eso es un multiplicador.
+- **Lavadero**: sin cambios. El casual ya termina con unos 1.000 sucios sin
+  PvP y 2.000 con PvP (meta: menos de 15 mil), porque las armas y el lavado
+  se llevan el sucio. Subir la capacidad de los niveles 3 a 5 (7.500, 12.000
+  y 20.000) favorece más al intensivo: el casual baja de 95% a 87% de él.
+- **Botín de nivel 3**: [1.750, 2.500]. Con la chance de éxito, rinde $53 por
+  energía contra $42,5 del nivel 2 (+25%).
+
+### Hallazgos nuevos
+
+1. **Con el guardia calibrado, el PvP casi desaparece.** Las peleas bajan de
+   unas 430 a 132 por temporada (1,3 por día el intensivo, 0,2 el casual) y el
+   atacante gana 98%: solo ataca negocios sin guardia o rivales débiles. Si se
+   busca más PvP, la palanca es la probabilidad mínima con la que se animan
+   los jugadores (en la simulación, 60%) o un guardia algo más débil.
+2. **casual_1 sigue perdiendo con PvP** (−6%, 73% del intensivo), sobre todo
+   en golpes al lavadero o al punto de venta mientras su guardia está herido
+   o antes de tener guardia.
+3. **La IA queda en 2,4 días de hueco**; ya no cuenta para la condición.
+
 ## Calibrado en esta fase
 
 - `nivel.respeto_base`: de 40 a 18 (con `exponente` 1,7), para que los
   desbloqueos de los niveles 4 y 8 lleguen en 14 días.
-- `pvp.cofre_horas` (nuevo): 16. Las primeras 16 horas de caja sin cobrar no
-  se roban en un golpe.
+- `pvp.bajo_llave_horas` (nuevo, antes «cofre»): 16. Las primeras 16 horas
+  de producción sin cobrar no se roban en un golpe.
+- `ia.multiplicador_ingresos`: 0,80. `guardia.multiplicador`: 5,8.
+  `guardia.refuerzo_banda`: 0,2.
 - `pvp.ataques_repetidos`: de 10/6/3% a 5/3/1,5% del sucio en mano.
 - Precios del Mercado y del médico: nuevos, todos provisorios
   (`[mercado]` y `precio` en `[armas.catalogo]`).

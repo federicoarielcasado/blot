@@ -5,7 +5,8 @@ import pytest
 
 from blot.reglas.banda import armar_guardia, equipar
 from blot.reglas.combate import (
-    cofre,
+    bajo_llave,
+    expuesto,
     botin_posible,
     cerrar,
     iniciar,
@@ -264,11 +265,11 @@ def test_secuaz_herido_al_perder():
 # --- Golpes a negocios ---------------------------------------------------
 
 
-COFRE = cofre("punto_de_venta", Negocio(), P)  # lo que un golpe no toca
+COFRE = P["pvp"]["bajo_llave_horas"] * P["negocios"]["punto_de_venta"]["produccion"][0] * 40
 
 
 def con_caja(id, guardia=False, **cambios):
-    """Punto de venta de nivel 1 con $1000 robables por encima del cofre."""
+    """Punto de venta de nivel 1 con $1000 expuestos por encima de lo bajo llave."""
     pv = Negocio(caja=COFRE + 1000.0, guardia_hasta=T0 + 24 * H if guardia else None)
     return jugador(id, punto_de_venta=pv, **cambios)
 
@@ -339,17 +340,44 @@ def test_golpes_respetan_la_marca_y_el_tope_del_defensor():
     assert res.botin == 0 and d3.punto_de_venta.caja == COFRE + 1000.0
 
 
-def test_el_cofre_protege_las_primeras_horas_de_caja():
-    horas = P["pvp"]["cofre_horas"]
-    pv = Negocio(nivel=2, caja=0.0)
+def test_bajo_llave_protege_las_primeras_horas_de_produccion():
+    horas = P["pvp"]["bajo_llave_horas"]
     por_hora = P["negocios"]["punto_de_venta"]["produccion"][1] * P["economia"]["precio_caja"]
-    assert cofre("punto_de_venta", pv, P) == horas * por_hora
+    lleno = Negocio(nivel=2, caja=horas * por_hora + 500)
+    assert bajo_llave("punto_de_venta", lleno, P) == horas * por_hora
+    assert expuesto("punto_de_venta", lleno, P) == 500
+    poco = Negocio(nivel=2, caja=horas * por_hora * 0.9)
+    assert bajo_llave("punto_de_venta", poco, P) == poco.caja and expuesto("punto_de_venta", poco, P) == 0
     atk = replace(nuevo_jugador(T0, id="a", es_ia=True), nivel=5)
-    de = replace(nuevo_jugador(T0, id="d", es_ia=True), nivel=5,
-                 punto_de_venta=replace(pv, caja=horas * por_hora * 0.9))
-    assert botin_posible(atk, de, T0, "punto_de_venta", params=P) == 0  # todo en el cofre
-    lav = Negocio(nivel=1, caja=0.0)
-    e = P["economia"]
-    esperado = horas * P["negocios"]["lavadero"]["capacidad"][0] / 24 * (1 - e["comision_lavado"])
-    assert cofre("lavadero", lav, P) == pytest.approx(esperado)
-    assert cofre("deposito", Negocio(nivel=3), P) == 0
+    de = replace(nuevo_jugador(T0, id="d", es_ia=True), nivel=5, punto_de_venta=poco)
+    assert botin_posible(atk, de, T0, "punto_de_venta", params=P) == 0
+    assert bajo_llave("deposito", Negocio(nivel=3, stock=500), P) == 0
+    assert expuesto("deposito", Negocio(nivel=3, stock=500), P) == 0
+
+
+def test_golpe_al_lavadero_se_lleva_sucio_cargado_y_no_lo_lavado():
+    cap_hora = P["negocios"]["lavadero"]["capacidad"][0] / 24
+    llave = P["pvp"]["bajo_llave_horas"] * cap_hora
+    lav = Negocio(nivel=1, stock=llave + 1000, caja=5000.0)
+    atk = replace(nuevo_jugador(T0, id="a", es_ia=True), nivel=5)
+    de = replace(nuevo_jugador(T0, id="d", es_ia=True), nivel=5, lavadero=lav)
+    assert botin_posible(atk, de, T0, "lavadero", params=P) == 500
+    a2, d2, pelea = iniciar(atk, de, T0, negocio="lavadero", params=P)
+    assert pelea.final == "gana_atacante"  # sin guardia
+    a3, d3, res = cerrar(a2, d2, pelea, T0, DadoFijo(0.99), params=P)
+    assert res.botin == 500 and a3.sucio == atk.sucio + 500
+    assert d3.lavadero.caja == pytest.approx(5000.0)
+    assert d3.lavadero.stock == pytest.approx(llave + 500)
+
+
+def test_poder_del_guardia_y_refuerzo_de_la_banda():
+    from blot.reglas.combate import poder_guardia
+
+    g = P["guardia"]
+    n = Negocio(guardia_hasta=T0 + 24 * H, guardia_arma="pistola")
+    arma = P["armas"]["catalogo"]["pistola"]["poder"]
+    assert poder_guardia(n, P) == pytest.approx((g["poder_base"] + arma) * g["multiplicador"])
+    d = con_caja("d", guardia=True, secuaces=(Secuaz(1),))
+    _, _, pelea = iniciar(jugador("a"), d, T0, negocio="punto_de_venta")
+    banda = P["jugador"]["poder_base"] + P["armas"]["catalogo"]["navaja"]["poder"] + P["secuaces"]["poder_base"]
+    assert pelea.refuerzo == pytest.approx(banda * g["refuerzo_banda"])

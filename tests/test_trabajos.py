@@ -305,3 +305,31 @@ def test_entrar_mas_seguido_no_cambia_los_trabajos(pasos):
         j = avanzar(j, t)
     iguales(j, de_una)
     assert de_una.respeto > 0
+
+
+
+def test_la_cola_crece_con_el_cuartel():
+    lugares = [cola.lugares_cola(replace(nuevo_jugador(T0), cuartel=c), P) for c in (1, 2, 3)]
+    assert lugares == P["cuartel"]["lugares_cola"]
+
+
+def test_reserva_de_energia_frena_la_cola():
+    from blot.reglas.progresion import recarga_energia
+    from blot.reglas.trabajos import fijar_reserva_energia
+
+    j = replace(nuevo_jugador(T0), energia=20.0)
+    j = fijar_reserva_energia(j, 15, T0, params=P)
+    j = encolar(j, "cobrar_deuda", T0, random.Random(1), params=P)  # cuesta 8: 20 − 8 < 15
+    assert cola.en_cola(j) and not cola.en_curso(j)
+    tipo, cuando = cola.estado_cabeza(j, T0, P)
+    assert tipo == "energia"
+    costo = P["trabajos"]["energia_por_nivel"][0]
+    horas = (costo + 15 - 20) / recarga_energia(j, P)
+    assert abs((cuando - T0).total_seconds() / 3600 - horas) < 1 / 3600
+    j = fijar_reserva_energia(j, 0, T0, params=P)  # bajarla destraba
+    assert cola.en_curso(j)
+    with pytest.raises(AccionInvalida):
+        fijar_reserva_energia(j, 10_000, T0, params=P)
+    alta = replace(nuevo_jugador(T0), energia=20.0, reserva_energia=99.0)
+    alta = encolar(alta, "cobrar_deuda", T0, random.Random(1), params=P)
+    assert cola.estado_cabeza(alta, T0, P) == ("reserva", None)

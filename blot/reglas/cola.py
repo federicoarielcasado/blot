@@ -11,6 +11,7 @@ from dataclasses import replace
 from datetime import datetime, timedelta
 
 from blot.reglas import progresion
+from blot.reglas.produccion import multiplicador_ingresos
 from blot.reglas.estado import JEFE, AccionInvalida, ImprevistoPlan, Jugador, Resolucion, Trabajo
 
 _EPS_ENERGIA = 1e-6
@@ -105,12 +106,20 @@ def _sin_trabajo(j: Jugador, trabajo_id: int) -> Jugador:
     return replace(j, trabajos=tuple(x for x in j.trabajos if x.id != trabajo_id))
 
 
+def lugares_cola(j: Jugador, p: dict) -> int:
+    """Lugares de la cola (los que esperan; los que están en curso no cuentan). Crece con el cuartel."""
+    return p["cuartel"]["lugares_cola"][j.cuartel - 1]
+
+
 def estado_cabeza(j: Jugador, t: datetime, p: dict) -> tuple[str, datetime | None] | None:
     """Qué le pasa al primero de la cola (la cola es FIFO estricta).
 
     ("arranca", None): puede arrancar ya.
     ("descartar", None): ya no se puede hacer (perdió el requisito).
-    ("energia", cuando): espera energía; `cuando` es el momento en que alcanza.
+    ("energia", cuando): espera energía; `cuando` es el momento en que alcanza
+        para el trabajo sin bajar de la reserva del jugador.
+    ("reserva", None): con la reserva fijada no alcanza nunca (costo + reserva
+        pasa el máximo de energía); espera que el jugador la baje.
     ("miembros", None): espera que vuelva o se cure alguien.
     None: la cola está vacía.
     """
@@ -123,10 +132,13 @@ def estado_cabeza(j: Jugador, t: datetime, p: dict) -> tuple[str, datetime | Non
         return ("descartar", None)
     if len(miembros_libres(j, t)) < necesarios:
         return ("miembros", None)
-    costo = costo_energia(tr.nombre, p)
-    if j.energia >= costo - _EPS_ENERGIA:
+    # La reserva de energía: lo que el jugador guarda para mejoras.
+    necesaria = costo_energia(tr.nombre, p) + j.reserva_energia
+    if j.energia >= necesaria - _EPS_ENERGIA:
         return ("arranca", None)
-    horas = (costo - j.energia) / progresion.recarga_energia(j, p)
+    if necesaria > progresion.energia_maxima(j, p) + _EPS_ENERGIA:
+        return ("reserva", None)
+    horas = (necesaria - j.energia) / progresion.recarga_energia(j, p)
     cuando = j.actualizado + timedelta(hours=horas)
     # Redondear hacia arriba al segundo, en tiempo absoluto: así el momento es
     # el mismo sin importar desde dónde se calculó.
@@ -255,6 +267,7 @@ def terminar(j: Jugador, tr: Trabajo, t: datetime, p: dict, *, cancelado: bool =
     multiplicador = 1 + tr.extra_botin
     if nivel_maestria >= 2:
         multiplicador += p["maestria"]["botin_plata"]
+    multiplicador *= multiplicador_ingresos(j, p)
     botin = max(0, math.floor((lo + tr.dados.botin * (hi - lo)) * multiplicador))
     inventario = dict(j.inventario)
     for (objeto, chance_objeto), dado in zip(tabla_objetos(tr.nombre, p), tr.dados.objetos):

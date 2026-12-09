@@ -16,9 +16,11 @@ from blot.reglas.economia import (
     sacar_guardia,
 )
 from blot.reglas.estado import AccionInvalida, Jugador, Negocio, nuevo_jugador
+from blot.reglas.parametros import cargar
 
 T0 = datetime(2026, 12, 1, 10, tzinfo=timezone.utc)
 H = timedelta(hours=1)
+P = cargar()
 
 
 def jugador(**cambios) -> Jugador:
@@ -293,3 +295,23 @@ def test_patrimonio():
 def test_cargar_el_lavadero_no_baja_el_patrimonio():
     j = jugador(sucio=2000, lavadero=Negocio())
     assert patrimonio(lavar(j, 2000, T0)) == patrimonio(j)
+
+
+def test_patrimonio_suma_cuartel_y_equipo():
+    base = jugador(sucio=0, limpio=0)
+    assert patrimonio(base) == 0
+    con_cuartel = replace(base, cuartel=3)
+    assert patrimonio(con_cuartel) == sum(P["cuartel"]["costo_mejora"])
+    armas = P["armas"]["catalogo"]
+    equipado = replace(base, inventario={"cuchillo": 1, "taladro": 1, "venda": 3, "sobre": 2})
+    reventa_cuchillo = (armas["navaja"]["precio"] + armas["cuchillo"]["precio"]) // 2
+    reventa_taladro = P["mercado"]["ferreteria"]["precios"]["taladro"] // 2
+    assert patrimonio(equipado) == reventa_cuchillo + reventa_taladro  # vendas y botín no cuentan
+
+
+def test_la_ia_gana_menos_por_venta():
+    persona = jugador(punto_de_venta=Negocio(nivel=1), deposito=Negocio(nivel=1, stock=100))
+    ia = replace(persona, es_ia=True)
+    venta = P["negocios"]["punto_de_venta"]["produccion"][0] * P["economia"]["precio_caja"]
+    assert cobrar(persona, T0 + H).sucio == venta
+    assert cobrar(ia, T0 + H).sucio == int(venta * P["ia"]["multiplicador_ingresos"])
