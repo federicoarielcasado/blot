@@ -11,7 +11,7 @@ El juego es un MMO de estrategia asincrónico, basado en texto y de temática cr
 - **Riesgo y beneficio en cada decisión**, con probabilidades visibles antes de actuar.
 - **Cada jugador encuentra su forma de jugar**: ciudad de inicio, origen y lo que decide construir.
 - **Competencia justa**: temporadas con wipe y límites que igualan al jugador casual con el intensivo.
-- **Mundo vivo**: familias de la IA, clanes de jugadores y policía que reaccionan aunque no estés conectado.
+- **Mundo vivo**: organizaciones de la IA, clanes de jugadores y policía que reaccionan aunque no estés conectado.
 
 **Referencias**
 
@@ -46,7 +46,7 @@ Cada temporada dura 2 meses por defecto, es un parámetro ajustable a 1 o 3 mese
 
 - **Se borra**: plata, negocios, equipo, territorio y nivel.
 - **Sobrevive (legado)**: logros, cosméticos y el historial de campeones. El poder nunca sobrevive.
-- **Justificación narrativa**: un gran operativo federal desarma el bajo mundo, y las familias destacadas quedan como leyendas.
+- **Justificación narrativa**: un gran operativo federal desarma el bajo mundo, y las organizaciones destacadas quedan como leyendas.
 - **Reglas por temporada**: cada una puede cambiar algo del mundo, por ejemplo cripto en caída, frontera cerrada o puerto militarizado.
 
 &#91;embedded content: fases de la temporada · 4 fases y el wipe\]
@@ -120,10 +120,12 @@ La cadena del puerto tiene tres negocios y el cuartel. Las cajas pasan solas del
 | 4 | 13 | 10 | $10.000 | $6.000 limpios + 20 de energía |
 | 5 | 19 | 14 | $16.000 | $12.000 limpios + 25 de energía |
 
-- Cada caja se vende a $40; el lavadero cobra una comisión del 8%.
-- El cuartel tiene 3 niveles y define el tamaño de la banda: el nivel 1 da 2 lugares para secuaces.
-- **Guardia**: un lugar por negocio, cuesta $200 sucios por día y lleva un arma. Defiende siempre el negocio, solo. Si un golpe le sale bien al atacante, queda herido. Un negocio sin guardia pierde el golpe automáticamente.
+- Cada caja se vende a $40; el lavadero cobra una comisión del 8% y admite hasta 24 h de carga. Su capacidad crece más en los niveles 3 a 5: la meta es que un casual que juega bien termine la temporada con menos de 15 mil sucios. En los últimos días el objetivo es lavar todo lo posible, porque el limpio vale el doble en el ranking.
+- El cuartel tiene 3 niveles y define el tamaño de la banda y la cola de trabajos: el nivel 1 da 2 lugares para secuaces y 3 en la cola; el nivel 2, 3 secuaces y 4 en la cola; el nivel 3, 4 secuaces y 5 en la cola.
+- **Guardia**: un lugar por negocio, cuesta $200 sucios por día y lleva un arma. Defiende siempre el negocio, solo. Si un golpe le sale bien al atacante, queda herido. Un negocio sin guardia pierde el golpe automáticamente. Objetivo de calibración: un guardia solo gana alrededor del 40% contra una banda del mismo nivel, y con la banda en casa, alrededor del 60%.
 - El personal no combatiente (químicos, choferes) y los vehículos de logística quedan para la fase 2.
+
+**Bajo llave**: las primeras 16 h de producción sin cobrar de cada negocio, a su ritmo, no se roban en un golpe. Cada negocio lo muestra: «Bajo llave: $X · Expuesto: $Y».
 
 ### Mercado (MVP)
 
@@ -199,6 +201,8 @@ La recarga por hora es el máximo dividido el tiempo de llenado. Cuando sube el 
 \text{Respeto para pasar al nivel } n = R_0 \cdot n^{p} \qquad 1{,}5 \le p \le 2
 ```
 
+Calibrado en la simulación: R₀ = 18 (antes 40) y p = 1,7, para que los niveles 4 y 8 lleguen dentro de los 14 días de la prueba.
+
 ### Atributos (fase 2)
 
 Los recursos son lo que se gasta o se pone en juego; los atributos hacen que cada acción salga mejor. Cada nivel da 3 puntos (unos 300 en total) y cada atributo va de 0 a 100, así que un jugador al máximo completa unos 3 de los 8. Nadie puede tenerlo todo y cada build tiene identidad: unas más orientadas al combate, otras a la economía.
@@ -250,7 +254,7 @@ Son acciones simples, sin cadena y con maestría propia (ver Maestría), que dan
 - **Duración**: nivel 1, de 10 a 15 minutos; nivel 2, de 30 a 60 minutos; nivel 3, de 2 a 6 horas.
 - **Banda ocupada**: usan 1, 2 o 3 miembros según el nivel. Mientras están afuera, la defensa queda más débil.
 - **Variedad**: por nivel hay 1 trabajo genérico y 2 contextuales de la ciudad. Los contextuales dan botín de la zona y tienen una espera de 12 o 24 horas.
-- **Desbloqueo**: niveles 1, 4 y 8 del jugador.
+- **Desbloqueo**: niveles 1, 4 y 8 del jugador. Las herramientas de nivel 3 cuestan $5.000 y el botín de nivel 3 rinde alrededor de 25% más por energía que el de nivel 2.
 - **Cola de trabajos**: se pueden encolar trabajos. Arranca el siguiente cuando hay miembros libres y energía suficiente; la energía se cobra al arrancar. Encolar mucho deja a la banda afuera más tiempo y la defensa más débil.
 
 | Nivel | Trabajo | Tipo | Requisito |
@@ -292,7 +296,7 @@ Los porcentajes son placeholders.
 
 ### Maestría (MVP)
 
-Cada trabajo tiene una barra de dominio que sube al completarlo. La cola de trabajos tiene 3 lugares en el MVP; más adelante crece con el cuartel.
+Cada trabajo tiene una barra de dominio que sube al completarlo. La cola de trabajos tiene 3 lugares y crece con el cuartel (4 y 5). El límite real es la energía, no los lugares. Un ajuste de «Reserva de energía» evita que la cola arranque un trabajo si deja la energía por debajo de lo que el jugador quiere guardar para mejoras (por defecto, 0; el tutorial lo menciona antes de la primera mejora de nivel 4).
 
 | Escalón | Veces (nivel 1 / 2 / 3) | Efecto en ese trabajo |
 | --- | --- | --- |
@@ -326,7 +330,7 @@ Cuando se enfrentan un fuerte y un débil, el fuerte gana alrededor del 70% de l
 
 ### Armas
 
-Hay 4 líneas con 3 niveles cada una; el MVP usa los niveles 1 y 2. Los modificadores por enfoque y los precios son placeholders.
+Hay 4 líneas con 3 niveles cada una; el MVP usa los niveles 1 y 2. Los modificadores por enfoque y los precios son placeholders. Cada línea tiene un papel: la blanca es barata, la pistola intermedia, la escopeta pega fuerte y el subfusil es lo mejor y lo más caro. El subfusil silenciado tiene poder 8, para que justifique su precio frente a la escopeta de bombeo.
 
 | Línea | Nivel 1 | Nivel 2 | Nivel 3 |
 | --- | --- | --- | --- |
@@ -396,11 +400,11 @@ Todos los números son placeholders.
 | Elegir el blanco | Lista de 5 rivales sugeridos dentro del rango, renovada cada hora; además, cualquiera del ranking que esté en rango |
 | Venganza | Quien te atacó en las últimas 24 h se puede atacar aunque esté fuera de rango, con un plus de respeto |
 | Rango de ataque | ±3 niveles o ±30% del nivel, lo que sea mayor. Hacia arriba da más respeto; hacia abajo, menos |
-| Lo que se roba | 10% del efectivo sucio en mano. El limpio está a salvo |
-| Golpes a negocios | 50% de la caja sin cobrar; cuesta 10 de energía; el guardia defiende siempre y, sin guardia, el golpe sale bien; el negocio no se daña en el MVP |
-| Ataques repetidos | Al mismo defensor en 24 h: 10%, 6%, 3% y después nada |
-| Marca de atacado | 3 h al perder, visible para todos; quien ataca en ese tiempo se lleva la mitad del botín |
-| Tope del defensor | Pierde plata en hasta 3 peleas por día; después solo da respeto |
+| Lo que se roba | Si gana el atacante, 5% del efectivo sucio en mano del defensor; si pierde, el atacante pierde 10% del suyo. El limpio está a salvo |
+| Golpes a negocios | 50% de la caja expuesta (lo que supera lo bajo llave); en el lavadero, del sucio cargado que espera lavarse, nunca de lo ya lavado; sin tope diario, lo limita la energía; cuesta 10 de energía; el guardia defiende siempre y, sin guardia, el golpe sale bien; el negocio no se daña en el MVP |
+| Ataques repetidos | Al mismo defensor en 24 h: 5%, 3%, 1,5% y después nada |
+| Marca de atacado | 3 h al perder, visible para todos; quien ataca o da un golpe en ese tiempo se lleva la mitad del botín |
+| Tope del defensor | Pierde plata en hasta 3 peleas o golpes por día; después solo da respeto |
 | Salud mínima | Para atacar hacen falta 30 de salud. No hay inmunidad por salud baja: protegen la marca, los ataques repetidos y el tope del defensor |
 | Novatos | Hasta el nivel 5 o las primeras 48 h, sin PvP (sí contra la IA); se pierde antes si ataca a un jugador |
 | Respeto | Ganar suma según la diferencia de nivel; perder suma un poco |
@@ -500,7 +504,7 @@ Cada métrica tiene que resistir trampas, por ejemplo que el patrimonio no se pu
 
 ### Rankings del MVP
 
-- **Patrimonio**: efectivo limpio + valor de los negocios (lo invertido en mejoras) + la mitad del efectivo sucio, porque está en riesgo. Premia lavar.
+- **Patrimonio**: efectivo limpio + lo invertido en negocios y cuartel + 50% del valor de armas y herramientas (su reventa) + la mitad del efectivo sucio, porque está en riesgo. Premia lavar, y equiparse no resta.
 - **Poderío**: puntos por pelea ganada según la diferencia de nivel; las defensas exitosas también suman y los golpes a negocios suman menos. Contra el mismo rival en 24 h, cada victoria vale menos. Las victorias contra la IA valen la mitad.
 - Se muestran los primeros 50 y la posición propia. La IA aparece marcada y no ocupa el podio ni recibe recompensas: su lugar pasa al siguiente jugador.
 
@@ -535,8 +539,8 @@ Entre wipes sobreviven los logros, los cosméticos y el historial de campeones. 
 
 ### IA de relleno
 
-- Las familias de la IA siguen las mismas reglas que un jugador: cobran, atacan, mejoran.
-- Suben más lento que los jugadores, para dejarles margen.
+- Las organizaciones de la IA siguen las mismas reglas que un jugador: cobran, atacan, mejoran.
+- Suben más lento que los jugadores, para dejarles margen. En el MVP, un multiplicador de ingresos (\~0,85, se calibra) las deja cerca del 75% del ritmo de un casual.
 - Se ajustan solas: aparecen donde faltan jugadores en un rango de poder y se retiran a medida que entra gente.
 - Tienen perfiles de comportamiento: agresiva, económica, defensiva.
 - Aparecen en los rankings mientras hay pocos jugadores, para que nadie sienta que juega solo.
@@ -550,7 +554,7 @@ Entrar 1 o 2 veces por día debe rendir alrededor del 85–90% de lo que rinde j
 - **Acciones acumulables con techo**: energía y salud se recargan con el tiempo, como en el original. La energía tarda unas 28 horas en llenarse y la salud unas 8, así que quien entra una vez por día no desperdicia nada.
 - **Tope de almacenamiento de los negocios**: al llenarse dejan de producir, así que entrar más veces no genera más.
 - **Capacidad diaria de lavado**: nadie puede lavar todo de golpe.
-- **Topes de PvP**: los ataques repetidos al mismo jugador rinden cada vez menos dentro de 24 h, y el defensor pierde plata en hasta 3 peleas por día (ver Reglas de PvP).
+- **Topes de PvP**: los ataques repetidos al mismo jugador rinden cada vez menos dentro de 24 h, y el defensor pierde plata en hasta 3 peleas o golpes por día (ver Reglas de PvP).
 - **Protección inicial**: los novatos están protegidos durante el arranque de la temporada.
 - **Rango de ataque**: solo se puede atacar a jugadores dentro de un rango de poder.
 - **Recuperación para los que llegan tarde**: quien entra a mitad de temporada produce más rápido hasta alcanzar la media del servidor.
@@ -669,12 +673,24 @@ Tecnología decidida: servidor en Python (FastAPI y PostgreSQL) y aplicación we
 
 | Fase | Se pasa a la siguiente cuando… |
 | --- | --- |
-| 0. Simulación | El jugador casual obtiene al menos el 85% del progreso del intensivo, los caminos de energía e inversión se cruzan antes del último cuarto de la temporada, y ningún perfil pasa más de 2 días sin poder mejorar algo |
-| 1. MVP | La mayoría de los testers (10 a 30, más familias de la IA) sigue entrando al final de la segunda semana, nadie queda trabado y el PvP se percibe justo |
+| 0. Simulación | El jugador casual (2 entradas por día) obtiene al menos el 85% del progreso del intensivo y el que entra una vez por día, al menos el 75% sin PvP, los caminos de energía e inversión se cruzan antes del último cuarto de la temporada, y ningún jugador pasa más de 2 días sin poder mejorar algo (la IA queda fuera de esta condición) |
+| 1. MVP | La mayoría de los testers (10 a 30, más organizaciones de la IA) sigue entrando al final de la segunda semana, nadie queda trabado y el PvP se percibe justo |
 | 2. Profundidad económica | Las nuevas fuentes de ingreso no dejan una sola estrategia dominante en la simulación ni en la prueba |
 | 3. Lo social | Los clanes compiten por territorio sin que uno solo controle todo y los jugadores solos siguen teniendo algo relevante que hacer |
 | 4. Temporada completa | Una temporada entera de 2 meses termina con wipe, legado y La Guerra funcionando |
 | 5. Expansiones | Se evalúa cada una por separado después del lanzamiento |
+
+### Calibración de la fase 0
+
+Decisiones tomadas con los resultados de la primera simulación. Los números siguen siendo placeholders que la simulación ajusta.
+
+- **Perfiles**: casual, 2 entradas por día (12 y 21 h); mínimo, 1 entrada por día; intensivo, cada hora; IA, de 1 a 3 entradas por día con un multiplicador de ingresos.
+- **Primera corrida**: el casual llega al 95% del intensivo sin PvP y al 86% con PvP; el que entra una vez por día, al 79% y al 72%. La IA rinde 88% del casual (meta: 75%).
+- **Respeto**: R₀ = 18 y p = 1,7.
+- **PvP**: robo de 5%, 3% y 1,5% del sucio en mano; perder un ataque cuesta 10% del sucio propio (la asimetría frena los ataques a ciegas); la marca y el tope del defensor valen también para los golpes; bajo llave las primeras 16 h de producción.
+- **Moral**: no existe en el MVP; sale de la fórmula y vuelve en la fase 2.
+- **Valores provisorios**: los que propuso la simulación (marcados `# provisorio` en `datos/parametros.toml`) se aceptan como punto de partida.
+- **A recalibrar en la próxima corrida**: poder del guardia (40% solo, 60% con la banda), capacidad del lavadero en los niveles 3 a 5 (menos de 15 mil sucios al final), botín de nivel 3 (+25% por energía), freno de la IA (75%), cola de 3 a 5 lugares con el cuartel y patrimonio con cuartel y equipo.
 
 ## Temas abiertos y próximos pasos
 
