@@ -28,18 +28,22 @@ minimo_para_atacar = 30
 precio_caja = 40
 comision_lavado = 0.08
 horas_tope_almacen = 24             # el negocio deja de producir con 24 h sin cobrar
+horas_carga_lavadero = 24           # provisorio: se puede cargar hasta un día de capacidad del lavadero
 
 [negocios.deposito]                 # cajas por hora, por nivel 1..5
 produccion = [4, 6, 9, 13, 19]
 costo_apertura = 0                  # viene incluido
+moneda_apertura = "sucio"
 
 [negocios.punto_de_venta]           # cajas vendidas por hora
 produccion = [3, 5, 7, 10, 14]
-costo_apertura = 800                # sucio
+costo_apertura = 800
+moneda_apertura = "sucio"
 
-[negocios.lavadero]                 # pesos lavables por día
+[negocios.lavadero]                 # pesos lavables por día; lava de forma pareja, capacidad / 24 por hora
 capacidad = [2500, 4000, 6500, 10000, 16000]
-costo_apertura = 1500               # sucio
+costo_apertura = 1500
+moneda_apertura = "sucio"
 
 # Costo de subir AL nivel indicado (índice 0 = nivel 2). Igual para los tres negocios.
 [[mejoras]]
@@ -67,12 +71,15 @@ moneda = "limpio"
 energia = 25
 
 [guardia]
-costo_diario = 200                  # sucio
+costo_diario = 200                  # sucio, se paga por día adelantado; si no alcanza, el guardia se va
 defiende_siempre = true
 
 [cuartel]
 niveles = 3
 lugares_secuaces = [2, 3, 4]        # provisorio: niveles 2 y 3
+costo_mejora = [2000, 5000]         # provisorio: subir a los niveles 2 y 3
+moneda_mejora = "sucio"             # provisorio
+energia_mejora = [10, 15]           # provisorio
 
 [secuaces]
 poder_base = 6
