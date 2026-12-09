@@ -235,16 +235,41 @@ con_objeto = {}
 
 # --- Armas ----------------------------------------------------------------
 # poder: lo que suma a quien la lleva (provisorio). Las de línea distinta de «blanca» son de fuego.
+# precio: en el armero, en sucio (provisorio). Las de nivel 2 no se compran: se mejora la de
+# nivel 1 (mejora_de) pagando su precio.
 
 [armas.catalogo]
-navaja = { linea = "blanca", nivel = 1, poder = 2 }
-cuchillo = { linea = "blanca", nivel = 2, poder = 3 }
-pistola = { linea = "pistola", nivel = 1, poder = 4 }
-pistola_silenciada = { linea = "pistola", nivel = 2, poder = 5, silenciada = true }
-escopeta_recortada = { linea = "escopeta", nivel = 1, poder = 5 }
-escopeta_bombeo = { linea = "escopeta", nivel = 2, poder = 7 }
-subfusil = { linea = "subfusil", nivel = 1, poder = 6 }
-subfusil_silenciado = { linea = "subfusil", nivel = 2, poder = 7, silenciada = true }
+navaja = { linea = "blanca", nivel = 1, poder = 2, precio = 300 }
+cuchillo = { linea = "blanca", nivel = 2, poder = 3, mejora_de = "navaja", precio = 400 }
+pistola = { linea = "pistola", nivel = 1, poder = 4, precio = 1200 }
+pistola_silenciada = { linea = "pistola", nivel = 2, poder = 5, silenciada = true, mejora_de = "pistola", precio = 1500 }
+escopeta_recortada = { linea = "escopeta", nivel = 1, poder = 5, precio = 1800 }
+escopeta_bombeo = { linea = "escopeta", nivel = 2, poder = 7, mejora_de = "escopeta_recortada", precio = 2200 }
+subfusil = { linea = "subfusil", nivel = 1, poder = 6, precio = 2500 }
+subfusil_silenciado = { linea = "subfusil", nivel = 2, poder = 7, silenciada = true, mejora_de = "subfusil", precio = 3000 }
+
+# --- Mercado --------------------------------------------------------------
+# Cada puesto acepta un tipo de plata. Precios provisorios.
+
+[mercado]
+venta = 0.50                        # armas y herramientas se venden a la mitad de lo que costaron
+
+[mercado.armero]
+moneda = "sucio"                    # armas de nivel 1 y la mejora a nivel 2 (precios en armas.catalogo)
+
+[mercado.ferreteria]
+moneda = "limpio"
+precios = { taladro = 2500, tableta = 4000 }
+
+[mercado.farmacia]
+moneda = "limpio"
+precios = { venda = 150, bomba_humo = 400 }
+
+[mercado.medico]                    # acepta sucio o limpio; el precio sube con el nivel del jugador
+salud_por_punto = 3                 # provisorio
+salud_por_punto_nivel = 0.5         # provisorio: se suma por cada nivel
+secuaz = 300                        # provisorio: curar a un secuaz herido
+secuaz_nivel = 50                   # provisorio: se suma por cada nivel
 
 # --- Combate --------------------------------------------------------------
 
