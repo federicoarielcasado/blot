@@ -348,3 +348,4 @@ poderio_defensa = 5                 # provisorio
 poderio_golpe = 0.5                 # provisorio: los golpes a negocios suman menos
 poderio_repetido = [1.0, 0.6, 0.3, 0.1]   # provisorio: victorias contra el mismo rival en 24 h
 mostrar = 50
+podio = 3                           # provisorio: puestos con distinción al cierre; la IA no los ocupa
