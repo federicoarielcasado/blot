@@ -28,3 +28,6 @@ salidas/
 Thumbs.db
 desktop.ini
 .DS_Store
+
+# Panel de control: configuración, base de desarrollo, registro y respaldos de esta PC
+local/

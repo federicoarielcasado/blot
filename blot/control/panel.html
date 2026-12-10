@@ -1,0 +1,566 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Blot · Panel de control</title>
+<style>
+  :root {
+    --fondo: #101113; --panel: #17191c; --panel2: #1e2125; --borde: #2a2e33;
+    --texto: #e9e6e0; --suave: #9a9790; --acento: #4FB3BF; --acento-osc: #1f4a50;
+    --ok: #6fbf73; --alerta: #e0a84a; --peligro: #e06a5f;
+    --mono: ui-monospace, "Cascadia Mono", Consolas, monospace;
+  }
+  * { box-sizing: border-box; }
+  body { margin: 0; background: var(--fondo); color: var(--texto);
+         font: 14px/1.45 Barlow, "Segoe UI", system-ui, sans-serif; }
+  header { display: flex; align-items: center; gap: 16px; padding: 14px 24px;
+           border-bottom: 1px solid var(--borde); background: var(--panel); position: sticky; top: 0; z-index: 2; }
+  .marca { font: 700 26px/1 "Bebas Neue", Impact, "Arial Narrow", sans-serif; letter-spacing: 3px; }
+  .marca small { font: 500 13px Barlow, "Segoe UI", sans-serif; letter-spacing: 0; color: var(--suave); margin-left: 8px; }
+  .pildora { padding: 3px 10px; border-radius: 999px; font-weight: 600; font-size: 12px;
+             text-transform: uppercase; letter-spacing: .5px; border: 1px solid currentColor; }
+  .pildora.apagado { color: var(--suave); } .pildora.arrancando { color: var(--alerta); }
+  .pildora.encendido { color: var(--ok); } .pildora.mantenimiento { color: var(--alerta); }
+  .espacio { flex: 1; }
+  .dato { color: var(--suave); font-size: 13px; }
+  button { font: inherit; font-weight: 600; border-radius: 6px; padding: 7px 14px; cursor: pointer;
+           border: 1px solid var(--borde); background: var(--panel2); color: var(--texto); }
+  button:hover:not(:disabled) { border-color: var(--acento); }
+  button:disabled { opacity: .45; cursor: default; }
+  button.primario { background: var(--acento); color: #071315; border-color: var(--acento); }
+  button.peligro { color: var(--peligro); border-color: #5a2f2b; }
+  nav { display: flex; gap: 4px; padding: 0 24px; border-bottom: 1px solid var(--borde); background: var(--panel); }
+  nav button { background: none; border: none; border-bottom: 2px solid transparent; border-radius: 0;
+               color: var(--suave); padding: 10px 12px; }
+  nav button.activa { color: var(--texto); border-bottom-color: var(--acento); }
+  main { padding: 20px 24px 48px; max-width: 1400px; }
+  .oculto { display: none !important; }
+  .grilla { display: grid; gap: 12px; }
+  .fichas { grid-template-columns: repeat(auto-fill, minmax(170px, 1fr)); margin-bottom: 16px; }
+  .ficha { background: var(--panel); border: 1px solid var(--borde); border-radius: 8px; padding: 12px 14px; }
+  .ficha .titulo { color: var(--suave); font-size: 12px; text-transform: uppercase; letter-spacing: .6px; }
+  .ficha .valor { font-size: 26px; font-weight: 600; font-variant-numeric: tabular-nums; margin-top: 2px; }
+  .ficha .nota { color: var(--suave); font-size: 12px; }
+  .ficha.mal .valor { color: var(--peligro); }
+  .columnas { grid-template-columns: repeat(auto-fit, minmax(320px, 1fr)); }
+  section.caja { background: var(--panel); border: 1px solid var(--borde); border-radius: 8px; padding: 14px 16px; }
+  section.caja h2 { font-size: 13px; text-transform: uppercase; letter-spacing: .7px; color: var(--suave);
+                    margin: 0 0 10px; font-weight: 600; }
+  .fila { display: flex; align-items: center; gap: 10px; padding: 6px 0; border-top: 1px solid var(--borde); }
+  .fila:first-of-type { border-top: none; }
+  .fila .que { flex: 1; } .fila .cuando { color: var(--suave); font-size: 12px; white-space: nowrap; }
+  .vacio { color: var(--suave); font-style: italic; padding: 4px 0; }
+  .interruptor { display: flex; align-items: center; justify-content: space-between; gap: 12px; padding: 8px 0;
+                 border-top: 1px solid var(--borde); }
+  .interruptor:first-of-type { border-top: none; }
+  .interruptor .explica { color: var(--suave); font-size: 12px; }
+  input, select { font: inherit; background: var(--fondo); color: var(--texto); border: 1px solid var(--borde);
+                  border-radius: 6px; padding: 6px 8px; }
+  input[type=number] { width: 80px; }
+  input:disabled { opacity: .55; }
+  table { width: 100%; border-collapse: collapse; font-variant-numeric: tabular-nums; }
+  th, td { text-align: left; padding: 7px 8px; border-bottom: 1px solid var(--borde); white-space: nowrap; }
+  th { color: var(--suave); font-weight: 600; font-size: 12px; text-transform: uppercase; letter-spacing: .5px;
+       position: sticky; top: 0; background: var(--panel); }
+  td.num, th.num { text-align: right; }
+  .marca-ia { color: var(--acento); font-size: 11px; font-weight: 600; border: 1px solid var(--acento-osc);
+              border-radius: 4px; padding: 0 4px; margin-left: 6px; }
+  .tabla-caja { overflow: auto; max-height: 70vh; }
+  .chips { display: flex; gap: 6px; flex-wrap: wrap; margin-bottom: 10px; }
+  .chips button { padding: 4px 10px; font-size: 12px; font-weight: 500; }
+  .chips button.activa { border-color: var(--acento); color: var(--acento); }
+  .tipo { font-size: 11px; font-weight: 600; text-transform: uppercase; letter-spacing: .5px; width: 92px;
+          color: var(--suave); }
+  .tipo.pelea { color: var(--peligro); } .tipo.ia { color: var(--acento); } .tipo.ingreso { color: var(--ok); }
+  .tipo.control { color: var(--alerta); } .tipo.error { color: var(--peligro); }
+  pre.registro { background: #0b0c0d; border: 1px solid var(--borde); border-radius: 8px; padding: 12px;
+                 font: 12px/1.5 var(--mono); max-height: 72vh; overflow: auto; white-space: pre-wrap; margin: 0; }
+  details { border-top: 1px solid var(--borde); padding: 6px 0; }
+  details pre { font: 12px/1.4 var(--mono); white-space: pre-wrap; color: var(--suave); }
+  .formulario { display: grid; grid-template-columns: 220px 1fr; gap: 10px 16px; align-items: center; max-width: 760px; }
+  .formulario .ayuda { grid-column: 2; color: var(--suave); font-size: 12px; margin-top: -6px; }
+  .codigo { font-family: var(--mono); letter-spacing: 1px; }
+  .aviso { background: var(--panel2); border: 1px solid var(--borde); border-left: 3px solid var(--alerta);
+           border-radius: 6px; padding: 10px 14px; margin-bottom: 16px; }
+  tr.clic { cursor: pointer; } tr.clic:hover td { background: var(--panel2); }
+  #ficha { position: fixed; top: 0; right: 0; bottom: 0; width: min(760px, 100vw); background: var(--fondo);
+           border-left: 1px solid var(--borde); overflow: auto; z-index: 5; box-shadow: -12px 0 30px #0008; }
+  #ficha header { position: sticky; top: 0; }
+  #ficha .cuerpo { padding: 16px 20px 40px; display: grid; gap: 12px; }
+  .barra { height: 8px; background: var(--panel2); border-radius: 4px; overflow: hidden; margin-top: 6px; }
+  .barra > div { height: 100%; background: var(--acento); }
+  .barra.salud > div { background: var(--ok); }
+  .dos { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; }
+  .clave-valor { display: grid; grid-template-columns: auto 1fr; gap: 4px 14px; }
+  .clave-valor dt { color: var(--suave); } .clave-valor dd { margin: 0; font-variant-numeric: tabular-nums; }
+  .etiqueta { display: inline-block; font-size: 11px; padding: 0 6px; border-radius: 4px; border: 1px solid var(--borde);
+              color: var(--suave); margin-left: 6px; }
+  .etiqueta.alerta { color: var(--alerta); border-color: #5a4626; }
+  .tipo.rechazo { color: var(--alerta); }
+  #mensaje { position: fixed; right: 20px; bottom: 20px; background: var(--panel2); border: 1px solid var(--borde);
+             border-left: 3px solid var(--acento); border-radius: 6px; padding: 10px 14px; max-width: 420px; }
+  #mensaje.error { border-left-color: var(--peligro); }
+</style>
+</head>
+<body>
+<header>
+  <div class="marca">BLOT<small>Panel de control</small></div>
+  <span id="pildora" class="pildora apagado">apagado</span>
+  <span id="encendido" class="dato"></span>
+  <div class="espacio"></div>
+  <span id="direccion" class="dato"></span>
+  <button id="btn-encender" class="primario">Encender servidor</button>
+  <button id="btn-apagar" class="peligro">Apagar servidor</button>
+</header>
+<nav id="pestanas">
+  <button data-p="resumen" class="activa">Resumen</button>
+  <button data-p="jugadores">Jugadores</button>
+  <button data-p="actividad">Actividad</button>
+  <button data-p="metricas">Métricas</button>
+  <button data-p="registro">Registro</button>
+  <button data-p="config">Configuración</button>
+</nav>
+<main>
+  <div id="aviso-apagado" class="aviso oculto">El servidor está apagado. Revisá la configuración y encendelo cuando quieras: los jugadores no pueden entrar hasta entonces, pero la producción sigue corriendo por las horas.</div>
+
+  <!-- Resumen -->
+  <div id="p-resumen">
+    <div class="grilla fichas">
+      <div class="ficha"><div class="titulo">Temporada</div><div class="valor" id="f-dia">—</div><div class="nota" id="f-temporada"></div></div>
+      <div class="ficha"><div class="titulo">Jugadores</div><div class="valor" id="f-humanos">—</div><div class="nota" id="f-ia"></div></div>
+      <div class="ficha"><div class="titulo">Activos (15 min)</div><div class="valor" id="f-activos">—</div><div class="nota">con algún pedido</div></div>
+      <div class="ficha"><div class="titulo">Peleas en curso</div><div class="valor" id="f-peleas">—</div><div class="nota">por rondas, ahora</div></div>
+      <div class="ficha"><div class="titulo">Pedidos / min</div><div class="valor" id="f-ppm">—</div><div class="nota" id="f-pedidos"></div></div>
+      <div class="ficha" id="ficha-errores"><div class="titulo">Errores</div><div class="valor" id="f-errores">—</div><div class="nota">desde que se encendió</div></div>
+    </div>
+    <div class="grilla columnas">
+      <section class="caja">
+        <h2>Controles</h2>
+        <div class="interruptor"><div>Mantenimiento<div class="explica">Los jugadores ven «en mantenimiento» y la IA no juega.</div></div>
+          <button id="btn-mant">Activar</button></div>
+        <div class="interruptor"><div>IA<div class="explica" id="ia-explica">Los rivales entran solos de 1 a 3 veces por día.</div></div>
+          <button id="btn-ia">Pausar</button></div>
+        <div class="interruptor"><div>Turno de la IA<div class="explica">Juega ya las sesiones que estaban pendientes.</div></div>
+          <button id="btn-turno">Jugar ahora</button></div>
+        <div class="interruptor"><div>Respaldo<div class="explica" id="respaldo-explica">Uno automático por día.</div></div>
+          <button id="btn-respaldo">Respaldar ahora</button></div>
+      </section>
+      <section class="caja">
+        <h2>Invitaciones</h2>
+        <div class="interruptor"><div><span id="inv-resumen">—</span><div class="explica">Cada código sirve para una persona.</div></div>
+          <span><input type="number" id="inv-cantidad" value="5" min="1" max="100"> <button id="btn-invitar">Crear</button></span></div>
+        <div id="inv-lista"></div>
+      </section>
+      <section class="caja"><h2>Peleas en curso</h2><div id="lista-peleas"></div></section>
+      <section class="caja"><h2>Próximas sesiones de la IA</h2><div id="lista-agenda"></div></section>
+      <section class="caja"><h2>Conectados</h2><div id="lista-activos"></div></section>
+    </div>
+  </div>
+
+  <!-- Jugadores -->
+  <div id="p-jugadores" class="oculto">
+    <div class="chips" id="filtro-jugadores">
+      <button data-f="todos" class="activa">Todos</button><button data-f="humanos">Jugadores</button><button data-f="ia">IA</button>
+    </div>
+    <section class="caja tabla-caja"><table>
+      <thead><tr><th>Organización</th><th class="num">Nivel</th><th class="num">Patrimonio</th><th class="num">Poderío</th>
+        <th class="num">Sucio</th><th class="num">Limpio</th><th class="num">Energía</th><th class="num">Salud</th>
+        <th class="num">Banda</th><th>Negocios</th><th class="num">Trabajos</th><th class="num">Peleas G/P</th><th>Último pedido</th></tr></thead>
+      <tbody id="tabla-jugadores"></tbody></table></section>
+  </div>
+
+  <!-- Actividad -->
+  <div id="p-actividad" class="oculto">
+    <div class="chips" id="filtro-eventos">
+      <button data-f="" class="activa">Todo</button><button data-f="pelea">Peleas</button><button data-f="ia">IA</button>
+      <button data-f="accion">Acciones</button><button data-f="ingreso">Ingresos</button><button data-f="organizacion">Organizaciones</button>
+      <button data-f="rechazo">Rechazos</button><button data-f="control">Control</button><button data-f="error">Errores</button>
+      <span class="espacio"></span><a id="exportar" href="/api/admin/eventos/exportar"><button>Exportar todo (CSV)</button></a>
+    </div>
+    <section class="caja"><div id="lista-eventos"></div></section>
+  </div>
+
+  <!-- Métricas -->
+  <div id="p-metricas" class="oculto">
+    <section class="caja tabla-caja" style="margin-bottom:16px"><h2>Por ruta</h2><table>
+      <thead><tr><th>Ruta</th><th class="num">Pedidos</th><th class="num">Rechazos</th><th class="num">Errores</th>
+        <th class="num">p50</th><th class="num">p95</th><th class="num">Máximo</th></tr></thead>
+      <tbody id="tabla-rutas"></tbody></table>
+      <div class="dato" style="margin-top:8px">Rechazos: la regla no lo permitió o el pedido estaba mal (4xx). Errores: fallas del servidor (5xx). Tiempos en milisegundos, sobre los últimos 500 pedidos de cada ruta.</div>
+    </section>
+    <section class="caja"><h2>Últimos errores</h2><div id="lista-errores"></div></section>
+  </div>
+
+  <!-- Registro -->
+  <div id="p-registro" class="oculto">
+    <div class="chips"><label class="dato"><input type="checkbox" id="seguir" checked> Seguir el final</label></div>
+    <pre class="registro" id="registro"></pre>
+  </div>
+
+  <!-- Configuración -->
+  <div id="p-config" class="oculto">
+    <div class="aviso" id="config-bloqueada">Apagá el servidor para cambiar la configuración: el servidor la lee al encenderse.</div>
+    <section class="caja">
+      <h2>Servidor</h2>
+      <form class="formulario" id="form-config">
+        <label for="c-puerto">Puerto</label><input type="number" id="c-puerto" min="1024" max="65535">
+        <label for="c-base">Base de datos</label><input id="c-base" style="width:100%">
+        <div class="ayuda">SQLite para desarrollo; para la prueba, postgresql+psycopg://usuario:clave@localhost/blot</div>
+        <label for="c-inicio">Inicio de la temporada</label><span><input type="datetime-local" id="c-inicio"> <span class="dato">hora de Argentina (−03:00)</span></span>
+        <div class="ayuda">La apertura del día 1. Vacío: sin calendario (para probar). Antes de esa hora los jugadores no pueden jugar.</div>
+        <label for="c-horario">Respetar el horario</label><span><input type="checkbox" id="c-horario"> <span class="dato">abierto de 10 a 22</span></span>
+        <label for="c-ia">IA al encender</label><span><input type="checkbox" id="c-ia"> <span class="dato">si no, arranca en pausa</span></span>
+        <label for="c-respaldos">Carpeta de respaldos</label><input id="c-respaldos" style="width:100%">
+        <span></span><span><button type="submit" class="primario" id="btn-guardar">Guardar</button></span>
+      </form>
+    </section>
+    <section class="caja" style="margin-top:16px">
+      <h2>Rivales de la IA</h2>
+      <div class="interruptor"><div>Crear rivales<div class="explica">El diseño pide unos 20. Cada uno recibe nombre, emblema, retrato y su agenda.</div></div>
+        <span><input type="number" id="ia-cantidad" value="20" min="1" max="50"> <button id="btn-poblar">Crear</button></span></div>
+    </section>
+  </div>
+</main>
+<aside id="ficha" class="oculto"></aside>
+<div id="mensaje" class="oculto"></div>
+
+<script>
+const $ = (id) => document.getElementById(id);
+const num = new Intl.NumberFormat("es-AR");
+const fmt = (n) => (n === null || n === undefined) ? "—" : num.format(n);
+const plata = (n) => "$" + fmt(Math.round(n));
+let estado = { servidor: "apagado" }, pestana = "resumen", ultimoEvento = 0, eventos = [];
+let nombres = {}, jugadores = [], filtroEv = "", filtroJug = "todos", resumen = null;
+
+function cuando(iso) {
+  if (!iso) return "—";
+  const d = new Date(iso), seg = (Date.now() - d) / 1000;
+  if (seg >= 0 && seg < 60) return "hace un momento";
+  if (seg >= 0 && seg < 3600) return `hace ${Math.round(seg / 60)} min`;
+  if (seg < 0 && seg > -86400) return "a las " + d.toLocaleTimeString("es-AR", { hour: "2-digit", minute: "2-digit" });
+  return d.toLocaleString("es-AR", { day: "2-digit", month: "2-digit", hour: "2-digit", minute: "2-digit" });
+}
+function duracion(seg) {
+  const h = Math.floor(seg / 3600), m = Math.floor(seg % 3600 / 60);
+  return h ? `${h} h ${m} min` : `${m} min`;
+}
+function el(tag, props = {}, ...hijos) {
+  const e = document.createElement(tag);
+  for (const [k, v] of Object.entries(props)) k === "class" ? e.className = v : e[k] = v;
+  for (const h of hijos) e.append(h instanceof Node ? h : document.createTextNode(h ?? ""));
+  return e;
+}
+function avisar(texto, error = false) {
+  const m = $("mensaje");
+  m.textContent = texto; m.className = error ? "error" : "";
+  clearTimeout(avisar.t); avisar.t = setTimeout(() => m.className = "oculto", 5000);
+}
+async function api(ruta, opciones = {}) {
+  const r = await fetch(ruta, { ...opciones, headers: { "Content-Type": "application/json", "X-Blot-Panel": "1" } });
+  const datos = await r.json().catch(() => ({}));
+  if (!r.ok) throw new Error(datos.detail || `error ${r.status}`);
+  return datos;
+}
+const enviar = (ruta, cuerpo) => api(ruta, { method: "POST", body: JSON.stringify(cuerpo ?? {}) });
+const conNombres = (texto) => texto.replace(/\b(ia-[0-9a-f]{8}|[0-9a-f]{12})\b/g, (id) => nombres[id] || id);
+
+// --- Estado del servidor -------------------------------------------------
+async function refrescarControl() {
+  const c = await api("/api/control");
+  estado = c.servidor.estado ? { ...c.servidor, servidor: c.servidor.estado } : estado;
+  const encendido = estado.servidor === "encendido";
+  const mant = encendido && resumen && resumen.mantenimiento;
+  $("pildora").textContent = mant ? "mantenimiento" : estado.servidor;
+  $("pildora").className = "pildora " + (mant ? "mantenimiento" : estado.servidor);
+  $("btn-encender").disabled = estado.servidor !== "apagado";
+  $("btn-apagar").disabled = estado.servidor === "apagado";
+  $("direccion").textContent = estado.url ? estado.url : "";
+  $("aviso-apagado").classList.toggle("oculto", estado.servidor !== "apagado");
+  for (const b of ["btn-mant", "btn-ia", "btn-turno", "btn-respaldo", "btn-invitar"]) $(b).disabled = !encendido;
+  pintarConfig(c.config, estado.servidor !== "apagado");
+  if (!encendido) { $("encendido").textContent = ""; }
+}
+
+function pintarConfig(cfg, bloqueada) {
+  $("config-bloqueada").classList.toggle("oculto", !bloqueada);
+  const form = $("form-config");
+  if (document.activeElement && form.contains(document.activeElement)) return;  // no pisar lo que se está escribiendo
+  $("c-puerto").value = cfg.puerto; $("c-base").value = cfg.base;
+  $("c-inicio").value = cfg.inicio ? cfg.inicio.slice(0, 16) : "";
+  $("c-horario").checked = cfg.respetar_horario; $("c-ia").checked = cfg.ia_al_iniciar;
+  $("c-respaldos").value = cfg.respaldos;
+  for (const e of form.querySelectorAll("input, button")) e.disabled = bloqueada;
+}
+
+// --- Resumen -------------------------------------------------------------
+async function refrescarResumen() {
+  const [r, m] = await Promise.all([api("/api/admin/resumen"), api("/api/admin/metricas")]);
+  resumen = r;
+  $("encendido").textContent = "encendido hace " + duracion(m.segundos_encendido);
+  const t = r.temporada;
+  if (t && t.dia) {
+    $("f-dia").textContent = t.estado === "por_empezar" ? "por empezar" : t.estado === "cerrada" ? "cerrada" : `día ${t.dia}`;
+    $("f-temporada").textContent = "cierra " + new Date(t.cierre).toLocaleString("es-AR", { day: "2-digit", month: "2-digit", hour: "2-digit", minute: "2-digit" });
+  } else { $("f-dia").textContent = "sin calendario"; $("f-temporada").textContent = "sin fecha de inicio"; }
+  $("f-humanos").textContent = fmt(r.jugadores.humanos);
+  $("f-ia").textContent = `${r.jugadores.ia} rivales de la IA · ${r.jugadores.con_organizacion} con organización`;
+  $("f-activos").textContent = fmt(r.activos.length);
+  $("f-peleas").textContent = fmt(r.peleas.length);
+  $("f-ppm").textContent = fmt(m.pedidos_por_minuto);
+  $("f-pedidos").textContent = fmt(m.pedidos) + " en total";
+  $("f-errores").textContent = fmt(m.errores);
+  $("ficha-errores").classList.toggle("mal", m.errores > 0);
+  $("btn-mant").textContent = r.mantenimiento ? "Desactivar" : "Activar";
+  $("btn-ia").textContent = r.ia_activa ? "Pausar" : "Reanudar";
+  $("ia-explica").textContent = r.ia_activa ? "Los rivales entran solos de 1 a 3 veces por día." : "En pausa: los rivales no entran.";
+  $("respaldo-explica").textContent = r.respaldo ? `Último: ${r.respaldo.archivo} (${cuando(r.respaldo.cuando)})` : "Uno automático por día; todavía ninguno.";
+  $("inv-resumen").textContent = `${r.invitaciones.usadas} de ${r.invitaciones.total} usadas`;
+  lista("lista-peleas", r.peleas, (p) => [`${p.atacante} contra ${p.defensor} · ${p.rondas} rondas`, cuando(p.ultima)], "Ninguna.");
+  lista("lista-agenda", r.agenda_ia, (a) => [a.nombre, cuando(a.cuando)], "No hay rivales de la IA. Crealos en Configuración.");
+  lista("lista-activos", r.activos, (a) => [a.nombre, ""], "Nadie en los últimos 15 minutos.");
+  refrescarControl();
+}
+function lista(id, items, fila, vacio) {
+  const caja = $(id); caja.replaceChildren();
+  if (!items.length) { caja.append(el("div", { class: "vacio" }, vacio)); return; }
+  for (const it of items) {
+    const [que, cuando_] = fila(it);
+    caja.append(el("div", { class: "fila" }, el("span", { class: "que" }, que), el("span", { class: "cuando" }, cuando_)));
+  }
+}
+async function refrescarInvitaciones() {
+  const inv = await api("/api/admin/invitaciones");
+  const libres = inv.filter((i) => !i.jugador);
+  lista("inv-lista", libres.slice(0, 12), (i) => [el("span", { class: "codigo" }, i.codigo), "sin usar"], "No hay códigos sin usar.");
+}
+
+// --- Jugadores -----------------------------------------------------------
+async function refrescarJugadores() {
+  jugadores = await api("/api/admin/jugadores");
+  for (const j of jugadores) nombres[j.id] = j.nombre;
+  pintarJugadores();
+}
+function pintarJugadores() {
+  const t = $("tabla-jugadores"); t.replaceChildren();
+  const filas = jugadores.filter((j) => filtroJug === "todos" || (filtroJug === "ia") === j.es_ia);
+  for (const j of filas) {
+    const org = el("td", {}, j.nombre);
+    if (j.es_ia) org.append(el("span", { class: "marca-ia" }, "IA"));
+    const neg = Object.entries(j.negocios).map(([k, v]) => `${{ deposito: "dep", punto_de_venta: "venta", lavadero: "lav" }[k]} ${v}`).join(" · ");
+    const tr = el("tr", { class: "clic", title: "Ver la ficha" }, org,
+      el("td", { class: "num" }, j.nivel), el("td", { class: "num" }, plata(j.patrimonio)),
+      el("td", { class: "num" }, fmt(j.poderio)), el("td", { class: "num" }, plata(j.sucio)),
+      el("td", { class: "num" }, plata(j.limpio)), el("td", { class: "num" }, `${j.energia}/${j.energia_maxima}`),
+      el("td", { class: "num" }, j.salud), el("td", { class: "num" }, j.banda), el("td", {}, neg),
+      el("td", { class: "num" }, j.trabajos),
+      el("td", { class: "num" }, `${j.peleas.gano || 0}/${j.peleas.perdio || 0}`),
+      el("td", {}, j.es_ia ? "—" : cuando(j.visto)));
+    tr.onclick = () => abrirFicha(j.id);
+    t.append(tr);
+  }
+  if (!filas.length) t.append(el("tr", {}, el("td", { class: "vacio", colSpan: 13 }, "Todavía no hay nadie.")));
+}
+
+// --- Ficha de un jugador ---------------------------------------------------
+const NEG = { deposito: "Depósito", punto_de_venta: "Punto de venta", lavadero: "Lavadero" };
+let fichaAbierta = null;
+function barra(valor, maximo, clase = "") {
+  const b = el("div", { class: "barra " + clase }); const d = el("div");
+  d.style.width = Math.max(0, Math.min(100, 100 * valor / maximo)) + "%"; b.append(d); return b;
+}
+function kv(pares) {
+  const dl = el("dl", { class: "clave-valor" });
+  for (const [k, v] of pares) dl.append(el("dt", {}, k), el("dd", {}, v));
+  return dl;
+}
+function caja(titulo, ...hijos) { return el("section", { class: "caja" }, el("h2", {}, titulo), ...hijos); }
+function filas(items, vacio) {
+  const d = el("div");
+  if (!items.length) d.append(el("div", { class: "vacio" }, vacio));
+  for (const [que, nota] of items) d.append(el("div", { class: "fila" }, el("span", { class: "que" }, que), el("span", { class: "cuando" }, nota ?? "")));
+  return d;
+}
+async function abrirFicha(id) { fichaAbierta = id; await pintarFicha(); }
+function cerrarFicha() { fichaAbierta = null; $("ficha").classList.add("oculto"); }
+document.addEventListener("keydown", (e) => { if (e.key === "Escape") cerrarFicha(); });
+async function pintarFicha() {
+  if (!fichaAbierta) return;
+  let f;
+  try { f = await api(`/api/admin/jugadores/${fichaAbierta}`); } catch (e) { avisar(e.message, true); return cerrarFicha(); }
+  const aside = $("ficha"); const scroll = aside.scrollTop; aside.replaceChildren();
+  const cerrar = el("button", {}, "Cerrar"); cerrar.onclick = cerrarFicha;
+  const titulo = el("div", { class: "marca" }, f.nombre);
+  titulo.style.fontSize = "22px";
+  const cab = el("header", {}, titulo);
+  if (f.es_ia) cab.append(el("span", { class: "marca-ia" }, "IA"));
+  if (f.protegido) cab.append(el("span", { class: "etiqueta" }, "novato protegido"));
+  if (f.marcado_hasta && new Date(f.marcado_hasta) > Date.now()) cab.append(el("span", { class: "etiqueta alerta" }, "atacado hace poco"));
+  cab.append(el("div", { class: "espacio" }), el("span", { class: "dato" }, f.es_ia ? "" : "último pedido: " + cuando(f.visto)), cerrar);
+  const cuerpo = el("div", { class: "cuerpo" });
+
+  // Números principales
+  const en = el("div", {}, `Energía ${fmt(f.energia)} / ${f.energia_maxima}`, barra(f.energia, f.energia_maxima));
+  const sa = el("div", {}, `Salud ${fmt(f.salud)} / ${f.salud_maxima}`, barra(f.salud, f.salud_maxima, "salud"));
+  const re = el("div", {}, `Nivel ${f.nivel} · respeto ${fmt(f.respeto)} / ${fmt(f.respeto_siguiente)}`, barra(f.respeto, f.respeto_siguiente));
+  cuerpo.append(el("div", { class: "grilla fichas" },
+    ...[["Patrimonio", plata(f.patrimonio)], ["Sucio", plata(f.sucio)], ["Limpio", plata(f.limpio)], ["Poderío", fmt(f.poderio)]]
+      .map(([t, v]) => el("div", { class: "ficha" }, el("div", { class: "titulo" }, t), el("div", { class: "valor" }, v)))));
+  cuerpo.append(caja("Estado", el("div", { class: "grilla" }, en, sa, re),
+    kv([["Reserva de energía", fmt(f.reserva_energia)], ["Cuartel", `nivel ${f.cuartel}`],
+        ["Peleas", Object.entries(f.peleas).map(([k, n]) => `${{ gano: "ganó", perdio: "perdió" }[k] || k.replaceAll("_", " ")} ${n}`).join(" · ") || "ninguna"],
+        ["Defensa", f.defensa.join(" · ") || "sin reglas"], ["En el juego desde", cuando(f.creado)]])));
+
+  // Trabajos
+  const ahora = Date.now();
+  cuerpo.append(caja(`Cola de trabajos (${f.trabajos.length} de ${f.lugares_cola})`,
+    filas(f.trabajos.map((t) => {
+      let nota = "en espera";
+      if (t.en_curso) nota = new Date(t.fin) > ahora ? "termina " + cuando(t.fin) : "terminó, sin cobrar";
+      const extra = [t.miembros.length ? `con ${t.miembros.length} de la banda` : "", ...t.imprevistos].filter(Boolean).join(" · ");
+      return [t.nombre + (extra ? ` — ${extra}` : ""), nota];
+    }), "Sin trabajos encolados."),
+    f.imprevistos.length ? filas(f.imprevistos.map((i) => [`Imprevisto pendiente: ${i.tipo}`, "vence " + cuando(i.vence)]), "") : ""));
+
+  // Negocios
+  cuerpo.append(caja("Negocios", filas(Object.entries(f.negocios).map(([t, n]) => {
+    const g = n.guardia ? `guardia${n.guardia_arma ? " con " + n.guardia_arma : ""}${n.guardia_herido_hasta && new Date(n.guardia_herido_hasta) > ahora ? " (herido)" : ""}` : "sin guardia";
+    return [`${NEG[t]} nivel ${n.nivel} — stock ${fmt(n.stock)} · caja ${plata(n.caja)}`, g];
+  }), "Ningún negocio abierto.")));
+
+  // Banda e inventario
+  cuerpo.append(el("div", { class: "dos" },
+    caja(`Banda (${f.banda.length} de ${f.lugares_secuaces + 1})`, filas(f.banda.map((m) =>
+      [m.nombre + (m.arma ? ` — ${m.arma}` : " — sin arma"), m.herido_hasta ? "herido hasta " + cuando(m.herido_hasta) : ""]), "")),
+    caja("Inventario", filas(Object.entries(f.inventario).filter(([, n]) => n).map(([a, n]) => [a, "× " + n]), "Vacío."))));
+  if (Object.keys(f.maestria).length)
+    cuerpo.append(caja("Maestría", filas(Object.entries(f.maestria).map(([t, m]) => [t, `${m.veces} veces · escalón ${m.escalon}`]), "")));
+
+  // Historial
+  const hist = el("div");
+  if (!f.eventos.length) hist.append(el("div", { class: "vacio" }, "Sin movimientos registrados."));
+  for (const e of f.eventos) {
+    const fila = el("div", { class: "fila" }, el("span", { class: "tipo " + e.tipo }, e.tipo),
+      el("span", { class: "que" }, conNombres(e.texto)), el("span", { class: "cuando" }, cuando(e.cuando)));
+    if (e.datos && e.datos.antes && e.datos.despues) {
+      const a = e.datos.antes, d = e.datos.despues;
+      fila.title = `antes: sucio ${plata(a.sucio)}, limpio ${plata(a.limpio)}, energía ${a.energia}, salud ${a.salud}\n` +
+                   `después: sucio ${plata(d.sucio)}, limpio ${plata(d.limpio)}, energía ${d.energia}, salud ${d.salud}`;
+    }
+    hist.append(fila);
+  }
+  cuerpo.append(caja("Historial (lo último primero)", hist));
+
+  aside.append(cab, cuerpo);
+  aside.classList.remove("oculto");
+  aside.scrollTop = scroll;
+}
+
+// --- Actividad -----------------------------------------------------------
+async function refrescarEventos() {
+  const nuevos = await api(`/api/admin/eventos?desde=${ultimoEvento}`);
+  if (!nuevos.length) return;
+  ultimoEvento = nuevos[nuevos.length - 1].n;
+  eventos = eventos.concat(nuevos).slice(-500);
+  if (pestana === "actividad") pintarEventos();
+}
+function pintarEventos() {
+  const caja = $("lista-eventos"); caja.replaceChildren();
+  const visibles = eventos.filter((e) => !filtroEv || e.tipo === filtroEv).slice().reverse();
+  if (!visibles.length) { caja.append(el("div", { class: "vacio" }, "Sin movimiento todavía.")); return; }
+  for (const e of visibles.slice(0, 300)) {
+    const fila = el("div", { class: "fila" }, el("span", { class: "tipo " + e.tipo }, e.tipo),
+      el("span", { class: "que" }, conNombres(e.texto)), el("span", { class: "cuando" }, cuando(e.cuando)));
+    if (e.jugador) { fila.style.cursor = "pointer"; fila.title = "Ver la ficha"; fila.onclick = () => abrirFicha(e.jugador); }
+    caja.append(fila);
+  }
+}
+
+// --- Métricas ------------------------------------------------------------
+async function refrescarMetricas() {
+  const [m, errores] = await Promise.all([api("/api/admin/metricas"), api("/api/admin/errores")]);
+  const t = $("tabla-rutas"); t.replaceChildren();
+  const rutas = Object.entries(m.rutas).sort((a, b) => b[1].pedidos - a[1].pedidos);
+  for (const [ruta, r] of rutas)
+    t.append(el("tr", {}, el("td", { class: "codigo" }, ruta), el("td", { class: "num" }, fmt(r.pedidos)),
+      el("td", { class: "num" }, fmt(r.rechazos)), el("td", { class: "num" }, fmt(r.errores)),
+      el("td", { class: "num" }, fmt(r.p50_ms)), el("td", { class: "num" }, fmt(r.p95_ms)), el("td", { class: "num" }, fmt(r.max_ms))));
+  if (!rutas.length) t.append(el("tr", {}, el("td", { class: "vacio", colSpan: 7 }, "Todavía no hubo pedidos.")));
+  const caja = $("lista-errores"); caja.replaceChildren();
+  if (!errores.length) caja.append(el("div", { class: "vacio" }, "Ninguno. Bien."));
+  for (const e of errores.slice().reverse())
+    caja.append(el("details", {}, el("summary", {}, `${cuando(e.cuando)} · ${e.donde}`), el("pre", {}, e.detalle)));
+}
+
+// --- Registro ------------------------------------------------------------
+async function refrescarRegistro() {
+  const lineas = await api("/api/servidor/log?lineas=400");
+  const pre = $("registro"); pre.textContent = lineas.join("\n") || "Vacío.";
+  if ($("seguir").checked) pre.scrollTop = pre.scrollHeight;
+}
+
+// --- Acciones ------------------------------------------------------------
+async function hacer(boton, fn, ok) {
+  boton.disabled = true;
+  try { const r = await fn(); if (ok) avisar(typeof ok === "function" ? ok(r) : ok); }
+  catch (e) { avisar(e.message, true); }
+  finally { boton.disabled = false; await ciclo(); }
+}
+$("btn-encender").onclick = (e) => hacer(e.target, () => enviar("/api/servidor/iniciar"), "Encendiendo el servidor…");
+$("btn-apagar").onclick = (e) => {
+  if (!confirm("¿Apagar el servidor? Los jugadores no van a poder entrar hasta que lo vuelvas a encender.")) return;
+  hacer(e.target, () => enviar("/api/servidor/detener"), "Servidor apagado.");
+};
+$("btn-mant").onclick = (e) => hacer(e.target, () => enviar("/api/admin/mantenimiento", { activo: !resumen.mantenimiento }));
+$("btn-ia").onclick = (e) => hacer(e.target, () => enviar("/api/admin/ia", { activo: !resumen.ia_activa }));
+$("btn-turno").onclick = (e) => hacer(e.target, () => enviar("/api/admin/ia/turno"), (r) => `La IA jugó ${r.sesiones} sesiones.`);
+$("btn-respaldo").onclick = (e) => hacer(e.target, () => enviar("/api/admin/respaldo"), (r) => "Respaldo guardado: " + r.archivo);
+$("btn-invitar").onclick = (e) => hacer(e.target, async () => {
+  const codigos = await enviar("/api/admin/invitaciones", { cantidad: Number($("inv-cantidad").value) });
+  await refrescarInvitaciones(); return codigos;
+}, (c) => "Códigos nuevos: " + c.join(", "));
+$("btn-poblar").onclick = (e) => {
+  const n = Number($("ia-cantidad").value);
+  if (!confirm(`¿Crear ${n} rivales de la IA?`)) return;
+  hacer(e.target, () => enviar("/api/servidor/poblar", { cantidad: n }), `Listo: ${n} rivales nuevos.`);
+};
+$("form-config").onsubmit = (ev) => {
+  ev.preventDefault();
+  const inicio = $("c-inicio").value;
+  const cambios = { puerto: Number($("c-puerto").value), base: $("c-base").value.trim(),
+    inicio: inicio ? inicio + ":00-03:00" : null, respetar_horario: $("c-horario").checked,
+    ia_al_iniciar: $("c-ia").checked, respaldos: $("c-respaldos").value.trim() };
+  document.activeElement.blur();
+  hacer($("btn-guardar"), () => api("/api/control/config", { method: "PUT", body: JSON.stringify(cambios) }), "Configuración guardada.");
+};
+for (const b of document.querySelectorAll("#pestanas button")) b.onclick = () => {
+  pestana = b.dataset.p;
+  for (const o of document.querySelectorAll("#pestanas button")) o.classList.toggle("activa", o === b);
+  for (const p of ["resumen", "jugadores", "actividad", "metricas", "registro", "config"]) $("p-" + p).classList.toggle("oculto", p !== pestana);
+  ciclo();
+};
+for (const [id, set] of [["filtro-eventos", (v) => { filtroEv = v; pintarEventos(); }], ["filtro-jugadores", (v) => { filtroJug = v; pintarJugadores(); }]])
+  for (const b of $(id).querySelectorAll("button")) b.onclick = () => {
+    for (const o of $(id).querySelectorAll("button")) o.classList.toggle("activa", o === b);
+    set(b.dataset.f);
+  };
+
+// --- Ciclo ---------------------------------------------------------------
+let vuelta = 0;
+async function ciclo() {
+  try {
+    await refrescarControl();
+    if (pestana === "registro") await refrescarRegistro();
+    if (estado.servidor !== "encendido") return;
+    await refrescarEventos();
+    if (pestana === "resumen") { await refrescarResumen(); if (vuelta % 3 === 0) await refrescarInvitaciones(); }
+    if (pestana === "jugadores" || vuelta % 5 === 0) await refrescarJugadores();
+    if (pestana === "metricas") await refrescarMetricas();
+    if (fichaAbierta) await pintarFicha();
+  } catch (e) { console.warn(e); }
+}
+async function bucle() { await ciclo(); vuelta++; setTimeout(bucle, 4000); }
+bucle();
+</script>
+</body>
+</html>

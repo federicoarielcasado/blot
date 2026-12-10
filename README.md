@@ -133,6 +133,14 @@ python -m blot.servidor poblar 20      # los rivales de la IA
 python -m blot.servidor correr         # API en http://127.0.0.1:8000 (documentación en /docs); la IA juega sola
 ```
 
+Para manejarlo desde la PC hay un panel de control local:
+
+```
+python -m blot.control                 # abre http://127.0.0.1:8100
+```
+
+Desde ahí se enciende y se apaga el servidor (corre aparte: cerrar el panel no corta la prueba), se cambia la configuración, se crean invitaciones y rivales, se pone en mantenimiento, se pausa la IA y se respalda. Muestra las métricas por ruta, la actividad en vivo, el registro y la ficha de cada jugador con su historial: qué compró, qué encoló, qué intentó y no pudo. Los eventos se exportan en CSV para calibrar la IA y el juego. La configuración, la base de desarrollo y los respaldos quedan en `local/`, fuera de git.
+
 ## Principios del código
 
 - **Las reglas son funciones puras**: reciben el estado y el momento (`ahora`) y devuelven el estado nuevo. Nada lee el reloj por su cuenta, así la simulación puede adelantar el tiempo y el servidor calcula la producción aunque haya estado cerrado.
