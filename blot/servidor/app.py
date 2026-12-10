@@ -14,15 +14,17 @@ import random
 import secrets
 import time
 import traceback
+from collections import deque
 from collections.abc import Callable, Iterator
 from contextlib import asynccontextmanager, contextmanager
 from dataclasses import dataclass, field
-from datetime import datetime, timezone
+from datetime import datetime, timedelta, timezone
 from pathlib import Path
 from typing import Any
 
 from fastapi import Depends, FastAPI, Header, HTTPException, Request
 from fastapi.responses import JSONResponse
+from fastapi.staticfiles import StaticFiles
 from pydantic import BaseModel
 
 from blot.reglas import ranking, temporada
@@ -36,6 +38,7 @@ from blot.reglas.tiempo import avanzar
 from blot.servidor import admin, ia, pvp
 from blot.servidor.admin import respaldar
 from blot.servidor.cambios import describir, foto
+from blot.servidor.plataforma import detectar
 from blot.servidor.monitor import Monitor
 from blot.servidor.acciones import AccionDesconocida, ArgumentosInvalidos, ejecutar, vista
 from blot.servidor.repositorio import Lote, PeleaGuardada, Repositorio
@@ -81,6 +84,7 @@ class EmblemaIn(BaseModel):
 class Organizacion(BaseModel):
     nombre: str
     emblema: EmblemaIn
+    retrato: str | None = None
 
 
 class CambioIdentidad(BaseModel):
@@ -99,12 +103,18 @@ class RondaIn(BaseModel):
     objeto: str | None = None  # venda o adrenalina al atacar; bomba de humo al escapar
 
 
+RAIZ = Path(__file__).resolve().parents[2]
+WEB = Path(__file__).resolve().parents[1] / "web"
+ARTE = RAIZ / "docs" / "arte"
+
+
 def crear_app(config: Config | None = None) -> FastAPI:
     cfg = config or Config()
     p = cfg.params
     repo = Repositorio(cfg.url)
     repo.crear_tablas()
     monitor = Monitor(cfg.reloj())
+    fallidos: dict[str, deque] = {}  # dirección → momentos de códigos equivocados
     monitor.persistir = repo.agregar_evento
 
     def turno_ia(forzar: bool = False) -> int:
@@ -177,17 +187,19 @@ def crear_app(config: Config | None = None) -> FastAPI:
     async def medir(request: Request, call_next):
         """Tiempo, resultado y jugador de cada pedido, para el panel."""
         t0 = time.perf_counter()
+        request.state.plataforma = detectar(request.headers.get("x-blot-plataforma"),
+                                            request.headers.get("user-agent"))
         try:
             respuesta = await call_next(request)
         except Exception:
             monitor.error(cfg.reloj(), request.url.path, traceback.format_exc())
             raise
         ruta = request.scope.get("route")
-        camino = getattr(ruta, "path", request.url.path)
-        if not camino.startswith(("/admin", "/salud")):
+        camino = getattr(ruta, "path", None)
+        if camino is not None and not camino.startswith(("/admin", "/salud", "/catalogo")):
             monitor.pedido(f"{request.method} {camino}", respuesta.status_code,
                            (time.perf_counter() - t0) * 1000, cfg.reloj(),
-                           getattr(request.state, "jugador", None))
+                           getattr(request.state, "jugador", None), request.state.plataforma)
         return respuesta
 
     @app.exception_handler(AccionInvalida)
@@ -256,12 +268,35 @@ def crear_app(config: Config | None = None) -> FastAPI:
         return {"ok": True}
 
     @app.post("/ingresar")
-    def ingresar(datos: Ingreso, ahora: datetime = Depends(ahora_abierto)) -> dict:
-        """Canjea una invitación: crea al jugador y devuelve su token."""
+    def ingresar(datos: Ingreso, request: Request, ahora: datetime = Depends(ahora_abierto)) -> dict:
+        """Entra con el código de invitación y devuelve un token para este dispositivo.
+
+        La primera vez crea al jugador. Después, el mismo código sirve para entrar
+        desde otro dispositivo (la PC y el celular, por ejemplo).
+        """
+        # Contra quien prueba códigos al azar: un límite de errores por dirección y por hora.
+        origen = request.headers.get("cf-connecting-ip") or (request.client.host if request.client else "?")
+        errores = fallidos.setdefault(origen, deque())
+        while errores and ahora - errores[0] > timedelta(hours=1):
+            errores.popleft()
+        if len(errores) >= p["servidor"]["intentos_ingreso"]:
+            raise HTTPException(429, "demasiados códigos equivocados; probá de nuevo en un rato")
+        plat = request.state.plataforma
+        desde = f"desde {plat['tipo']} ({plat['sistema']})"
+        vuelta = repo.volver(datos.codigo, ahora)
+        if vuelta is not None:
+            token, id = vuelta
+            monitor.evento(ahora, "ingreso", f"{id} entró {desde}", jugador=id, datos={"plataforma": plat})
+            return {"token": token, "id": id, "nuevo": False}
         j = nuevo_jugador(ahora, id=secrets.token_hex(6), params=p)
-        token = repo.canjear(datos.codigo, j, ahora)
-        monitor.evento(ahora, "ingreso", f"entró un jugador nuevo ({j.id})", jugador=j.id)
-        return {"token": token, "id": j.id}
+        try:
+            token = repo.canjear(datos.codigo, j, ahora)
+        except AccionInvalida:
+            errores.append(ahora)
+            raise
+        monitor.evento(ahora, "ingreso", f"entró un jugador nuevo ({j.id}) {desde}", jugador=j.id,
+                       datos={"plataforma": plat})
+        return {"token": token, "id": j.id, "nuevo": True}
 
     @app.get("/estado")
     def estado(id: str = Depends(jugador_id), ahora: datetime = Depends(ahora_abierto)) -> dict:
@@ -278,7 +313,8 @@ def crear_app(config: Config | None = None) -> FastAPI:
         nombres, emblemas = ocupados(id)
         with tomar(ahora, id) as (lote, en_curso):
             j = fundar(lote[id], datos.nombre, datos.emblema.emblema(), ahora,
-                       nombres_ocupados=nombres, emblemas_ocupados=emblemas, params=p)
+                       nombres_ocupados=nombres, emblemas_ocupados=emblemas,
+                       retrato=datos.retrato, params=p)
             lote.guardar(j)
         monitor.evento(ahora, "organizacion", f"{id} fundó «{j.nombre}»", jugador=id)
         return vista(j, ahora, p)
@@ -297,8 +333,9 @@ def crear_app(config: Config | None = None) -> FastAPI:
         return vista(j, ahora, p)
 
     @app.post("/acciones/{accion}")
-    def accion(accion: str, args: dict[str, Any] | None = None, id: str = Depends(jugador_id),
-               ahora: datetime = Depends(ahora_abierto)) -> dict:
+    def accion(accion: str, request: Request, args: dict[str, Any] | None = None,
+               id: str = Depends(jugador_id), ahora: datetime = Depends(ahora_abierto)) -> dict:
+        plat = request.state.plataforma["tipo"]
         antes = None
         try:
             with tomar(ahora, id) as (lote, en_curso):
@@ -315,12 +352,12 @@ def crear_app(config: Config | None = None) -> FastAPI:
             # Lo que intentó y no pudo: muestra dónde se traba el juego. Se anota fuera de la
             # transacción, que ya se deshizo.
             monitor.evento(ahora, "rechazo", f"{id} quiso {accion}: {e}", jugador=id,
-                           datos={"accion": accion, "args": args, "motivo": str(e),
+                           datos={"accion": accion, "args": args, "motivo": str(e), "plataforma": plat,
                                   "estado": foto(antes) if antes else None})
             raise
         cambios = describir(antes, j)
         monitor.evento(ahora, "accion", f"{id} {accion}: " + ("; ".join(cambios) or "sin cambios"),
-                       jugador=id, datos={"accion": accion, "args": args, "cambios": cambios,
+                       jugador=id, datos={"accion": accion, "args": args, "cambios": cambios, "plataforma": plat,
                                           "antes": foto(antes), "despues": foto(j)})
         return vista(j, ahora, p)
 
@@ -436,4 +473,15 @@ def crear_app(config: Config | None = None) -> FastAPI:
         }
         return {"podios": podios, "resumen": temporada.resumen(repo.leer(id), fin, params=p)}
 
+    @app.get("/catalogo")
+    def catalogo() -> dict:
+        """Los números públicos del juego, para que la app muestre precios, tiempos y botines.
+
+        Son los mismos de datos/parametros.toml; se dejan afuera los de la IA y las listas de nombres.
+        """
+        return {k: v for k, v in p.items() if k not in ("ia", "nombres")}
+
+    # La aplicación web y el arte: van al final, así las rutas de la API tienen prioridad.
+    app.mount("/arte", StaticFiles(directory=ARTE), name="arte")
+    app.mount("/", StaticFiles(directory=WEB, html=True), name="web")
     return app

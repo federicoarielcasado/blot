@@ -123,3 +123,15 @@ def test_eventos_exportados_en_csv(panel):
     assert r.headers["content-type"].startswith("text/csv")
     lineas = r.content.decode("utf-8-sig").splitlines()
     assert lineas[0].startswith("n,cuando,tipo") and "ingreso" in lineas[1]
+
+
+def test_el_panel_sabe_desde_donde_juega_cada_uno(panel):
+    cliente, _, repo, _ = panel
+    yo = {**entrar(cliente, repo), "X-Blot-Plataforma": "celular",
+          "User-Agent": "Mozilla/5.0 (Linux; Android 14) Mobile"}
+    cliente.get("/estado", headers=yo)
+    fila, = cliente.get("/admin/jugadores", headers=CLAVE).json()
+    assert fila["plataforma"] == {"tipo": "celular", "sistema": "Android"}
+    cliente.post("/acciones/encolar", json={"trabajo": "robar_muelle"}, headers=yo)
+    ev = cliente.get(f"/admin/jugadores/{fila['id']}", headers=CLAVE).json()["eventos"][0]
+    assert ev["datos"]["plataforma"] == "celular"

@@ -41,13 +41,14 @@ class Monitor:
         self.rutas: dict[str, Ruta] = {}
         self.momentos: deque[datetime] = deque(maxlen=20_000)  # para pedidos por minuto
         self.vistos: dict[str, datetime] = {}  # jugador → último pedido
+        self.plataformas: dict[str, dict] = {}  # jugador → desde dónde hizo el último pedido
         self.eventos: deque[dict] = deque(maxlen=EVENTOS)
         self.errores: deque[dict] = deque(maxlen=ERRORES)
         self.numero = 0  # de evento, para pedir «desde»
         self.persistir = None  # función que guarda el evento en la base
 
     def pedido(self, ruta: str, estado: int, ms: float, ahora: datetime,
-               jugador: str | None = None) -> None:
+               jugador: str | None = None, plataforma: dict | None = None) -> None:
         with self._lock:
             r = self.rutas.setdefault(ruta, Ruta())
             r.pedidos += 1
@@ -59,6 +60,8 @@ class Monitor:
             self.momentos.append(ahora)
             if jugador:
                 self.vistos[jugador] = ahora
+                if plataforma:
+                    self.plataformas[jugador] = plataforma
 
     def evento(self, ahora: datetime, tipo: str, texto: str, *, jugador: str | None = None,
                rival: str | None = None, datos: dict | None = None) -> None:

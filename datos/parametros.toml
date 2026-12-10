@@ -315,6 +315,9 @@ efecto_repetido = 0.50              # segundo uso del mismo objeto en una pelea
 resguardar_caja_botin = 0.50
 resguardar_caja_defensa = -0.20
 
+[servidor]
+intentos_ingreso = 10               # provisorio: códigos equivocados por hora desde una misma dirección
+
 [pvp]
 rivales_sugeridos = 5
 pelea_minutos = 5                   # provisorio: si el atacante no juega una ronda en este tiempo, la pelea se resuelve sola
@@ -348,6 +351,7 @@ largo_nombre = [3, 24]              # provisorio: letras del nombre de la organi
 largo_iniciales = [2, 3]
 iniciales_prohibidas = ["SS", "KKK"]  # provisorio: el filtro se completa antes de la prueba
 cambios_gratis = 1                  # cambios de nombre o emblema por temporada
+retratos_jugador = ["jugador_01", "jugador_02", "jugador_03", "jugador_04", "jugador_05", "jugador_06", "jugador_07", "jugador_08", "jugador_09"]  # el jefe elige su cara al fundar (archivos de ilus/retratos_jugador)
 
 [ia]
 multiplicador_ingresos = 0.80       # calibrado (sim, fase 0): ventas y botín de la IA; avanza al 75% de un casual

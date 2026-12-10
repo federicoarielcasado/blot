@@ -82,6 +82,16 @@ agenda_ia = Table(
     Column("proxima", DateTime(timezone=True), nullable=False),
 )
 
+# Cada dispositivo desde el que entra un jugador tiene su propio token: el mismo
+# código de invitación sirve para entrar desde la PC y desde el celular.
+sesiones = Table(
+    "sesiones",
+    metadata,
+    Column("token_hash", String(64), primary_key=True),
+    Column("jugador", String(32), nullable=False, index=True),
+    Column("creada", DateTime(timezone=True), nullable=False),
+)
+
 # Lo que pasó: acciones, sesiones de la IA, peleas. Queda para el historial de
 # cada jugador y para analizar la temporada (calibrar la IA y el juego).
 eventos = Table(
@@ -213,11 +223,26 @@ class Repositorio:
                         .values(jugador=j.id, usada=ahora.astimezone(timezone.utc)))
         return token
 
+    def volver(self, codigo: str, ahora: datetime) -> tuple[str, str] | None:
+        """Entrar desde otro dispositivo con el código ya usado: un token nuevo para el mismo jugador.
+
+        Devuelve (token, jugador), o None si el código no se usó todavía.
+        """
+        with self.engine.begin() as con:
+            jugador = con.execute(select(invitaciones.c.jugador)
+                                  .where(invitaciones.c.codigo == codigo.strip().upper())).scalar()
+            if jugador is None:
+                return None
+            token = secrets.token_urlsafe(32)
+            con.execute(insert(sesiones).values(token_hash=hash_token(token), jugador=jugador,
+                                                creada=ahora.astimezone(timezone.utc)))
+        return token, jugador
+
     def id_por_token(self, token: str) -> str | None:
+        h = hash_token(token)
         with self.engine.connect() as con:
-            return con.execute(
-                select(jugadores.c.id).where(jugadores.c.token_hash == hash_token(token))
-            ).scalar()
+            return (con.execute(select(jugadores.c.id).where(jugadores.c.token_hash == h)).scalar()
+                    or con.execute(select(sesiones.c.jugador).where(sesiones.c.token_hash == h)).scalar())
 
     # --- Jugadores ---------------------------------------------------------
 

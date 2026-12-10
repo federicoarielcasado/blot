@@ -166,7 +166,7 @@
     <section class="caja tabla-caja"><table>
       <thead><tr><th>Organización</th><th class="num">Nivel</th><th class="num">Patrimonio</th><th class="num">Poderío</th>
         <th class="num">Sucio</th><th class="num">Limpio</th><th class="num">Energía</th><th class="num">Salud</th>
-        <th class="num">Banda</th><th>Negocios</th><th class="num">Trabajos</th><th class="num">Peleas G/P</th><th>Último pedido</th></tr></thead>
+        <th class="num">Banda</th><th>Negocios</th><th class="num">Trabajos</th><th class="num">Peleas G/P</th><th>Último pedido</th><th>Plataforma</th></tr></thead>
       <tbody id="tabla-jugadores"></tbody></table></section>
   </div>
 
@@ -240,6 +240,11 @@ function cuando(iso) {
   if (seg >= 0 && seg < 3600) return `hace ${Math.round(seg / 60)} min`;
   if (seg < 0 && seg > -86400) return "a las " + d.toLocaleTimeString("es-AR", { hour: "2-digit", minute: "2-digit" });
   return d.toLocaleString("es-AR", { day: "2-digit", month: "2-digit", hour: "2-digit", minute: "2-digit" });
+}
+function plataforma(p) {
+  if (!p) return "—";
+  const tipo = { escritorio: "Escritorio", celular: "Celular", tableta: "Tableta" }[p.tipo] || p.tipo;
+  return p.sistema && p.sistema !== "otro" ? `${tipo} · ${p.sistema}` : tipo;
 }
 function duracion(seg) {
   const h = Math.floor(seg / 3600), m = Math.floor(seg % 3600 / 60);
@@ -318,7 +323,7 @@ async function refrescarResumen() {
   $("inv-resumen").textContent = `${r.invitaciones.usadas} de ${r.invitaciones.total} usadas`;
   lista("lista-peleas", r.peleas, (p) => [`${p.atacante} contra ${p.defensor} · ${p.rondas} rondas`, cuando(p.ultima)], "Ninguna.");
   lista("lista-agenda", r.agenda_ia, (a) => [a.nombre, cuando(a.cuando)], "No hay rivales de la IA. Crealos en Configuración.");
-  lista("lista-activos", r.activos, (a) => [a.nombre, ""], "Nadie en los últimos 15 minutos.");
+  lista("lista-activos", r.activos, (a) => [a.nombre, plataforma(a.plataforma)], "Nadie en los últimos 15 minutos.");
   refrescarControl();
 }
 function lista(id, items, fila, vacio) {
@@ -355,11 +360,11 @@ function pintarJugadores() {
       el("td", { class: "num" }, j.salud), el("td", { class: "num" }, j.banda), el("td", {}, neg),
       el("td", { class: "num" }, j.trabajos),
       el("td", { class: "num" }, `${j.peleas.gano || 0}/${j.peleas.perdio || 0}`),
-      el("td", {}, j.es_ia ? "—" : cuando(j.visto)));
+      el("td", {}, j.es_ia ? "—" : cuando(j.visto)), el("td", {}, j.es_ia ? "—" : plataforma(j.plataforma)));
     tr.onclick = () => abrirFicha(j.id);
     t.append(tr);
   }
-  if (!filas.length) t.append(el("tr", {}, el("td", { class: "vacio", colSpan: 13 }, "Todavía no hay nadie.")));
+  if (!filas.length) t.append(el("tr", {}, el("td", { class: "vacio", colSpan: 14 }, "Todavía no hay nadie.")));
 }
 
 // --- Ficha de un jugador ---------------------------------------------------
@@ -396,7 +401,7 @@ async function pintarFicha() {
   if (f.es_ia) cab.append(el("span", { class: "marca-ia" }, "IA"));
   if (f.protegido) cab.append(el("span", { class: "etiqueta" }, "novato protegido"));
   if (f.marcado_hasta && new Date(f.marcado_hasta) > Date.now()) cab.append(el("span", { class: "etiqueta alerta" }, "atacado hace poco"));
-  cab.append(el("div", { class: "espacio" }), el("span", { class: "dato" }, f.es_ia ? "" : "último pedido: " + cuando(f.visto)), cerrar);
+  cab.append(el("div", { class: "espacio" }), el("span", { class: "dato" }, f.es_ia ? "" : `último pedido: ${cuando(f.visto)} · ${plataforma(f.plataforma)}`), cerrar);
   const cuerpo = el("div", { class: "cuerpo" });
 
   // Números principales

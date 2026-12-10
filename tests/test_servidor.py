@@ -89,8 +89,40 @@ def test_horario_y_temporada(mundo):
     assert cliente.get("/estado", headers=yo).status_code == 403
 
 
-def test_invitacion_usada(mundo):
+def test_codigo_inexistente(mundo):
+    cliente, _, repo = mundo
+    r = cliente.post("/ingresar", json={"codigo": "NOPE"})
+    assert r.status_code == 400 and "no existe" in r.json()["detail"]
+    assert len(repo.ids()) == 0
+
+
+def test_el_mismo_codigo_sirve_en_otro_dispositivo(mundo):
     cliente, _, repo = mundo
     codigo, = repo.crear_invitaciones(1)
-    assert cliente.post("/ingresar", json={"codigo": codigo}).status_code == 200
-    assert cliente.post("/ingresar", json={"codigo": codigo}).status_code == 400
+    pc = cliente.post("/ingresar", json={"codigo": codigo}).json()
+    celu = cliente.post("/ingresar", json={"codigo": codigo.lower()}).json()
+    assert pc["nuevo"] and not celu["nuevo"] and pc["id"] == celu["id"]
+    assert pc["token"] != celu["token"]
+    for token in (pc["token"], celu["token"]):
+        r = cliente.get("/estado", headers={"Authorization": f"Bearer {token}"})
+        assert r.json()["jugador"]["id"] == pc["id"]
+
+
+def test_demasiados_codigos_equivocados(mundo):
+    cliente, _, repo = mundo
+    for _ in range(P["servidor"]["intentos_ingreso"]):
+        assert cliente.post("/ingresar", json={"codigo": "NOPE"}).status_code == 400
+    codigo, = repo.crear_invitaciones(1)
+    assert cliente.post("/ingresar", json={"codigo": codigo}).status_code == 429
+
+
+def test_sirve_la_aplicacion_el_arte_y_el_catalogo(mundo):
+    cliente, _, _ = mundo
+    r = cliente.get("/")
+    assert r.status_code == 200 and '<script type="module" src="js/app.js">' in r.text
+    assert cliente.get("/js/app.js").status_code == 200
+    assert cliente.get("/arte/ilus/trabajos/robar_muelle.webp").status_code == 200
+    catalogo = cliente.get("/catalogo").json()
+    assert catalogo["trabajos"]["catalogo"]["robar_muelle"]["nivel"] == 1
+    assert "ia" not in catalogo  # lo de la IA no se muestra
+    assert cliente.get("/acciones/nada").status_code in (404, 405)  # la API sigue teniendo prioridad

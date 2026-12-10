@@ -99,7 +99,7 @@ def montar(app: FastAPI, repo: Repositorio, cfg: Any, monitor: Monitor,
             "temporada": temp,
             "jugadores": {"humanos": len(humanos), "ia": len(todos) - len(humanos),
                           "con_organizacion": sum(1 for j in humanos if j.nombre)},
-            "activos": [{"id": i, "nombre": nombre(por_id[i])}
+            "activos": [{"id": i, "nombre": nombre(por_id[i]), "plataforma": monitor.plataformas.get(i)}
                         for i in monitor.activos(ahora) if i in por_id],
             "peleas": [{"atacante": nombre(por_id[pg.atacante]), "defensor": nombre(por_id[pg.defensor]),
                         "rondas": len(pg.pelea.rondas), "ultima": pg.ultima.isoformat()}
@@ -129,6 +129,7 @@ def montar(app: FastAPI, repo: Repositorio, cfg: Any, monitor: Monitor,
                              if (n := j.negocio(t)) is not None},
                 "trabajos": len(j.trabajos), "peleas": dict(j.peleas),
                 "visto": visto.isoformat() if visto else None,
+                "plataforma": monitor.plataformas.get(j.id),
             })
         return sorted(filas, key=lambda f: -f["patrimonio"])
 
@@ -181,6 +182,7 @@ def montar(app: FastAPI, repo: Repositorio, cfg: Any, monitor: Monitor,
             "historial_24h": a_json(j.historial),
             "candidatos": a_json(j.candidatos),
             "visto": iso(monitor.vistos.get(j.id)),
+            "plataforma": monitor.plataformas.get(j.id),
             "eventos": repo.eventos(jugador=id, limite=300),
         }
 
