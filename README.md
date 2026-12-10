@@ -84,12 +84,12 @@ Los 57 íconos están en [docs/arte/hojas/todos.svg](docs/arte/hojas/todos.svg).
 
 ## Estado
 
-**Fase 0 — Simulación.** El módulo de reglas está programado y la simulación de una temporada completa, con perfiles de jugador (casual, intensivo, una entrada por día e IA), cumple las condiciones de salida con y sin PvP. Los resultados están en [docs/simulacion.md](docs/simulacion.md).
+**Fase 1 — MVP.** La fase 0 está cerrada: la simulación de una temporada completa, con perfiles de jugador (casual, intensivo, una entrada por día e IA), cumple las condiciones de salida con y sin PvP ([docs/simulacion.md](docs/simulacion.md)). El servidor, la IA, el panel de control y la versión de escritorio de la aplicación web están hechos; lo próximo es la prueba interna ([docs/prueba.md](docs/prueba.md)), después la prueba de 14 días y la versión para celular.
 
 | Fase | Qué es | Estado |
 |---|---|---|
-| 0 | Módulo de reglas + simulación de temporada | Cerrando |
-| 1 | MVP: servidor FastAPI + PostgreSQL y aplicación web, prueba de 14 días | En curso |
+| 0 | Módulo de reglas + simulación de temporada | Cerrada |
+| 1 | MVP: servidor FastAPI y aplicación web, prueba de 14 días | En curso |
 | 2–5 | Profundidad económica, clanes, temporada completa, expansiones | Futuro |
 
 ## Estructura
@@ -124,7 +124,7 @@ python -m blot.sim              # una temporada por perfil y las condiciones de 
 python -m blot.sim --pvp        # el mundo compartido, con peleas entre jugadores
 ```
 
-El servidor (fase 1, en construcción) usa SQLite para desarrollo y PostgreSQL para la prueba:
+El servidor usa SQLite, que alcanza para la prueba (ver la prueba de carga más abajo); acepta también PostgreSQL:
 
 ```
 pip install -e .[dev,servidor]
@@ -148,6 +148,8 @@ Para que los testers entren desde afuera, el panel abre un túnel de Cloudflare:
 ```
 winget install --id Cloudflare.cloudflared
 ```
+
+El paso a paso para preparar y seguir una prueba está en [docs/prueba.md](docs/prueba.md).
 
 Para medir cuánto aguanta el servidor, `python herramientas/carga.py --jugadores 35 --minutos 2` levanta una copia en una base temporal y la hace jugar sin pausa.
 
