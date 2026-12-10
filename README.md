@@ -143,6 +143,14 @@ python -m blot.control                 # abre http://127.0.0.1:8100
 
 Desde ahí se enciende y se apaga el servidor (corre aparte: cerrar el panel no corta la prueba), se cambia la configuración, se crean invitaciones y rivales, se pone en mantenimiento, se pausa la IA y se respalda. Muestra las métricas por ruta, la actividad en vivo, el registro y la ficha de cada jugador con su historial: qué compró, qué encoló, qué intentó y no pudo. Los eventos se exportan en CSV para calibrar la IA y el juego. En «Testers» están los reportes del botón «Reportar» (con la pantalla y el estado del jugador), las encuestas del cierre y el aviso de problemas conocidos que ven todos al entrar. La configuración, la base de desarrollo y los respaldos quedan en `local/`, fuera de git.
 
+Para que los testers entren desde afuera, el panel abre un túnel de Cloudflare: publica el servidor en una dirección `https://….trycloudflare.com`, sin abrir puertos del router ni tener una cuenta. La dirección cambia cada vez que se abre el túnel. Hace falta instalar `cloudflared` una vez:
+
+```
+winget install --id Cloudflare.cloudflared
+```
+
+Para medir cuánto aguanta el servidor, `python herramientas/carga.py --jugadores 35 --minutos 2` levanta una copia en una base temporal y la hace jugar sin pausa.
+
 ## Principios del código
 
 - **Las reglas son funciones puras**: reciben el estado y el momento (`ahora`) y devuelven el estado nuevo. Nada lee el reloj por su cuenta, así la simulación puede adelantar el tiempo y el servidor calcula la producción aunque haya estado cerrado.

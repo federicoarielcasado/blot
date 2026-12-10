@@ -44,7 +44,21 @@ def crear_app(control: Control | None = None) -> FastAPI:
     def estado() -> dict:
         c = ctl.config()
         datos = {k: v for k, v in c.__dict__.items() if k != "admin_token"}
-        return {"servidor": ctl.estado(), "config": datos}
+        return {"servidor": ctl.estado(), "config": datos, "tunel": ctl.tunel()}
+
+    @app.post("/api/tunel/abrir")
+    def abrir_tunel() -> dict:
+        try:
+            return ctl.abrir_tunel()
+        except RuntimeError as e:
+            raise error(e) from None
+
+    @app.post("/api/tunel/cerrar")
+    def cerrar_tunel() -> dict:
+        try:
+            return ctl.cerrar_tunel()
+        except RuntimeError as e:
+            raise error(e) from None
 
     @app.put("/api/control/config")
     def config(cambios: dict) -> dict:

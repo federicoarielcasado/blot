@@ -103,6 +103,8 @@
   #mensaje { position: fixed; right: 20px; bottom: 20px; background: var(--panel2); border: 1px solid var(--borde);
              border-left: 3px solid var(--acento); border-radius: 6px; padding: 10px 14px; max-width: 420px; }
   #mensaje.error { border-left-color: var(--peligro); }
+  .separador { width: 1px; height: 22px; background: var(--borde); }
+  #tunel a { color: var(--acento); cursor: copy; }
 </style>
 </head>
 <body>
@@ -114,6 +116,9 @@
   <span id="direccion" class="dato"></span>
   <button id="btn-encender" class="primario">Encender servidor</button>
   <button id="btn-apagar" class="peligro">Apagar servidor</button>
+  <span class="separador"></span>
+  <span id="tunel" class="dato" title="La dirección que usan los testers para entrar desde afuera"></span>
+  <button id="btn-tunel">Abrir túnel</button>
 </header>
 <nav id="pestanas">
   <button data-p="resumen" class="activa">Resumen</button>
@@ -297,6 +302,7 @@ async function refrescarControl() {
   $("aviso-apagado").classList.toggle("oculto", estado.servidor !== "apagado");
   for (const b of ["btn-mant", "btn-ia", "btn-turno", "btn-respaldo", "btn-invitar"]) $(b).disabled = !encendido;
   pintarConfig(c.config, estado.servidor !== "apagado");
+  pintarTunel(c.tunel, encendido);
   if (!encendido) { $("encendido").textContent = ""; }
 }
 
@@ -494,6 +500,39 @@ function pintarEventos() {
     caja.append(fila);
   }
 }
+
+// --- Túnel ---------------------------------------------------------------
+let tunel = { estado: "cerrado", url: null };
+function pintarTunel(t, encendido) {
+  tunel = t;
+  const caja = $("tunel"), b = $("btn-tunel");
+  if (t.estado === "sin_instalar") {
+    caja.textContent = "Túnel: falta instalar cloudflared";
+    b.classList.add("oculto");
+    return;
+  }
+  b.classList.remove("oculto");
+  const abierto = t.estado !== "cerrado";
+  b.textContent = abierto ? "Cerrar túnel" : "Abrir túnel";
+  b.className = abierto ? "peligro" : "";
+  b.disabled = !abierto && !encendido;
+  if (t.estado === "abierto") {
+    const enlace = el("a", { title: "Copiar la dirección", onclick: async () => {
+      await navigator.clipboard.writeText(t.url); avisar("Dirección copiada: pasásela a los testers.");
+    } }, t.url.replace("https://", ""));
+    caja.replaceChildren("Túnel: ", enlace);
+  } else {
+    caja.textContent = t.estado === "conectando" ? "Túnel: conectando…" : "";
+  }
+}
+$("btn-tunel").onclick = (e) => {
+  if (tunel.estado !== "cerrado") {
+    if (!confirm("¿Cerrar el túnel? Los testers no van a poder entrar, y al abrirlo de nuevo la dirección cambia.")) return;
+    hacer(e.target, () => enviar("/api/tunel/cerrar"), "Túnel cerrado.");
+  } else {
+    hacer(e.target, () => enviar("/api/tunel/abrir"), "Abriendo el túnel: la dirección aparece en unos segundos.");
+  }
+};
 
 // --- Testers -------------------------------------------------------------
 let avisoCargado = false;

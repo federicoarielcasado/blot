@@ -6,13 +6,20 @@ de proceso en local/servidor.pid y lo reencuentra al abrirse de nuevo.
 
 Todo lo de esta PC vive en local/ (fuera de git): la configuración con la
 clave de administración, la base de desarrollo, el registro y los respaldos.
+
+El túnel es otro proceso aparte: `cloudflared` publica el servidor en una
+dirección https://….trycloudflare.com para que los testers entren desde
+afuera, sin abrir puertos del router. La dirección cambia cada vez que se
+abre el túnel.
 """
 
 from __future__ import annotations
 
 import json
 import os
+import re
 import secrets
+import shutil
 import subprocess
 import sys
 import time
@@ -24,6 +31,10 @@ import httpx
 
 RAIZ = Path(__file__).resolve().parents[2]
 LOCAL = RAIZ / "local"
+DIRECCION_TUNEL = re.compile(r"https://[a-z0-9-]+\.trycloudflare\.com")
+# Dónde lo deja el instalador de Windows si no quedó en el PATH.
+CLOUDFLARED = [Path(os.environ.get("ProgramFiles(x86)", "C:/Program Files (x86)")) / "cloudflared" / "cloudflared.exe",
+               Path(os.environ.get("ProgramFiles", "C:/Program Files")) / "cloudflared" / "cloudflared.exe"]
 
 
 def _clave() -> str:
@@ -63,11 +74,14 @@ class Configuracion:
 
 
 class Control:
-    def __init__(self, carpeta: Path = LOCAL):
+    def __init__(self, carpeta: Path = LOCAL, tunel: list[str] | None = None):
         self.carpeta = carpeta
         self.archivo_config = carpeta / "control.json"
         self.archivo_pid = carpeta / "servidor.pid"
         self.archivo_log = carpeta / "servidor.log"
+        self.pid_tunel = carpeta / "tunel.pid"
+        self.log_tunel = carpeta / "tunel.log"
+        self._comando_tunel = tunel  # para las pruebas; si no, cloudflared
         carpeta.mkdir(parents=True, exist_ok=True)
 
     # --- Configuración -------------------------------------------------
@@ -100,16 +114,7 @@ class Control:
 
     def pid(self) -> int | None:
         """El proceso del servidor, si sigue vivo."""
-        if not self.archivo_pid.exists():
-            return None
-        try:
-            pid = int(self.archivo_pid.read_text())
-        except ValueError:
-            return None
-        if _vivo(pid):
-            return pid
-        self.archivo_pid.unlink(missing_ok=True)
-        return None
+        return _pid_vivo(self.archivo_pid)
 
     def url(self) -> str:
         c = self.config()
@@ -136,18 +141,8 @@ class Control:
         with open(self.archivo_log, "ab") as log:
             log.write(f"\n=== encendido {datetime.now().isoformat(timespec='seconds')} ===\n".encode())
             log.flush()
-            opciones: dict = {}
-            if sys.platform == "win32":
-                opciones["creationflags"] = (subprocess.CREATE_NEW_PROCESS_GROUP
-                                             | subprocess.DETACHED_PROCESS
-                                             | subprocess.CREATE_NO_WINDOW)
-            else:
-                opciones["start_new_session"] = True
-            proceso = subprocess.Popen(
-                [sys.executable, "-m", "blot.servidor", "correr", "--host", c.host,
-                 "--puerto", str(c.puerto)],
-                cwd=RAIZ, env=c.entorno(), stdout=log, stderr=subprocess.STDOUT,
-                stdin=subprocess.DEVNULL, **opciones)
+            proceso = _lanzar([sys.executable, "-m", "blot.servidor", "correr", "--host", c.host,
+                               "--puerto", str(c.puerto)], log, c.entorno())
         self.archivo_pid.write_text(str(proceso.pid))
         return self.estado()
 
@@ -167,6 +162,49 @@ class Control:
             _matar(pid)
         self.archivo_pid.unlink(missing_ok=True)
         return self.estado()
+
+    # --- Túnel ----------------------------------------------------------
+
+    def comando_tunel(self) -> list[str] | None:
+        if self._comando_tunel is not None:
+            return self._comando_tunel
+        exe = shutil.which("cloudflared") or next((str(r) for r in CLOUDFLARED if r.exists()), None)
+        if exe is None:
+            return None
+        return [exe, "tunnel", "--no-autoupdate", "--url", self.url()]
+
+    def tunel(self) -> dict:
+        """Si el túnel está abierto y en qué dirección lo ven los testers."""
+        if self.comando_tunel() is None:
+            return {"estado": "sin_instalar", "url": None}
+        if _pid_vivo(self.pid_tunel) is None:
+            return {"estado": "cerrado", "url": None}
+        url = None
+        if self.log_tunel.exists():
+            hallado = DIRECCION_TUNEL.findall(self.log_tunel.read_text(encoding="utf-8", errors="replace"))
+            url = hallado[-1] if hallado else None
+        return {"estado": "abierto" if url else "conectando", "url": url}
+
+    def abrir_tunel(self) -> dict:
+        comando = self.comando_tunel()
+        if comando is None:
+            raise RuntimeError("falta instalar cloudflared")
+        if _pid_vivo(self.pid_tunel) is not None:
+            raise RuntimeError("el túnel ya está abierto")
+        if self.pid() is None:
+            raise RuntimeError("encendé el servidor antes de abrir el túnel")
+        with open(self.log_tunel, "wb") as log:  # de cero: la dirección es nueva cada vez
+            proceso = _lanzar(comando, log, dict(os.environ))
+        self.pid_tunel.write_text(str(proceso.pid))
+        return self.tunel()
+
+    def cerrar_tunel(self) -> dict:
+        pid = _pid_vivo(self.pid_tunel)
+        if pid is None:
+            raise RuntimeError("el túnel ya está cerrado")
+        _matar(pid)
+        self.pid_tunel.unlink(missing_ok=True)
+        return self.tunel()
 
     def poblar(self, cantidad: int) -> str:
         """Crea rivales de la IA en la base, esté o no encendido el servidor."""
@@ -194,6 +232,33 @@ class Control:
             cabeceras["Content-Type"] = "application/json"
         return httpx.request(metodo, f"{self.url()}/admin/{ruta}", headers=cabeceras,
                              timeout=30, **kwargs)
+
+
+def _lanzar(comando: list[str], log, entorno: dict[str, str]) -> subprocess.Popen:
+    """Arranca un proceso que sigue vivo aunque se cierre el panel."""
+    opciones: dict = {}
+    if sys.platform == "win32":
+        opciones["creationflags"] = (subprocess.CREATE_NEW_PROCESS_GROUP
+                                     | subprocess.DETACHED_PROCESS
+                                     | subprocess.CREATE_NO_WINDOW)
+    else:
+        opciones["start_new_session"] = True
+    return subprocess.Popen(comando, cwd=RAIZ, env=entorno, stdout=log, stderr=subprocess.STDOUT,
+                            stdin=subprocess.DEVNULL, **opciones)
+
+
+def _pid_vivo(archivo: Path) -> int | None:
+    """El proceso anotado en el archivo, si sigue vivo; si murió, borra la anotación."""
+    if not archivo.exists():
+        return None
+    try:
+        pid = int(archivo.read_text())
+    except ValueError:
+        return None
+    if _vivo(pid):
+        return pid
+    archivo.unlink(missing_ok=True)
+    return None
 
 
 def _vivo(pid: int) -> bool:
