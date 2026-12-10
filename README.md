@@ -98,7 +98,8 @@ Los 57 íconos están en [docs/arte/hojas/todos.svg](docs/arte/hojas/todos.svg).
 blot/
 ├── blot/
 │   ├── reglas/      Reglas del juego, puras y sin estado global. Las usan la simulación y el servidor.
-│   └── sim/         Simulación de temporada con perfiles de jugador.
+│   ├── sim/         Simulación de temporada con perfiles de jugador.
+│   └── servidor/    API FastAPI: estado en la base, invitaciones y acciones.
 ├── datos/           parametros.toml: todos los números del juego.
 ├── tests/           Pruebas con pytest.
 ├── docs/
@@ -121,6 +122,14 @@ pip install -e .[dev]
 pytest
 python -m blot.sim              # una temporada por perfil y las condiciones de salida
 python -m blot.sim --pvp        # el mundo compartido, con peleas entre jugadores
+```
+
+El servidor (fase 1, en construcción) usa SQLite para desarrollo y PostgreSQL para la prueba:
+
+```
+pip install -e .[dev,servidor]
+python -m blot.servidor invitar 3      # códigos de invitación
+python -m blot.servidor correr         # API en http://127.0.0.1:8000, documentación en /docs
 ```
 
 ## Principios del código
