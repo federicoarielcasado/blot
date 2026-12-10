@@ -60,6 +60,17 @@ class Negocio:
 
 
 @dataclass(frozen=True)
+class Emblema:
+    """Marco, color y estilo, más un símbolo o unas iniciales (uno de los dos)."""
+
+    marco: str
+    color: str
+    estilo: str
+    simbolo: str | None = None
+    iniciales: str | None = None
+
+
+@dataclass(frozen=True)
 class Candidato:
     """Un secuaz que se ofrece hoy: nombre, apellido y retrato coinciden en género."""
 
@@ -186,6 +197,11 @@ class Jugador:
     defensa: tuple[ReglaDefensa, ...] = ()
     marca_hasta: datetime | None = None  # «atacado hace poco», visible para todos
     historial: tuple[RegistroPelea, ...] = ()  # peleas de las últimas 24 h
+    nombre: str = ""  # de la organización: «Los Medina»
+    nombre_anterior: str = ""  # visible para todos después de un cambio
+    emblema: Emblema | None = None
+    cambios_identidad: int = 0  # en la temporada
+    retrato: str = ""
     peleas: dict[str, int] = field(default_factory=dict)  # en la temporada: «gano», «perdio», «escape»…
     candidatos: tuple[Candidato, ...] = ()  # los secuaces que se ofrecen hoy
     candidatos_dia: date | None = None  # día local en que se sortearon

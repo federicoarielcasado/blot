@@ -338,6 +338,16 @@ respeto_derrota = 5                 # provisorio: perder suma un poco
 venganza_respeto = 0.50             # provisorio: plus de la venganza
 golpe_respeto = 0.50                # provisorio: un golpe da la mitad que un ataque
 
+[organizacion]
+marcos = ["circulo", "escudo", "rombo"]                    # MVP: 3 de 6; el resto se desbloquea (fase 3)
+simbolos = ["ancla", "llave", "dado", "pica", "daga", "estrella", "rayo", "ojo"]  # provisorio: cuáles 8 de los 12
+colores = ["hueso", "verde_agua", "ocre", "ladrillo", "magenta", "musgo", "acero", "lila"]
+estilos = ["lleno", "contorno"]
+largo_nombre = [3, 24]              # provisorio: letras del nombre de la organización
+largo_iniciales = [2, 3]
+iniciales_prohibidas = ["SS", "KKK"]  # provisorio: el filtro se completa antes de la prueba
+cambios_gratis = 1                  # cambios de nombre o emblema por temporada
+
 [ia]
 multiplicador_ingresos = 0.80       # calibrado (sim, fase 0): ventas y botín de la IA; avanza al 75% de un casual
 
