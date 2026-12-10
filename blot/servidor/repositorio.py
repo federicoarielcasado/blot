@@ -43,6 +43,7 @@ from sqlalchemy import (
 from sqlalchemy.dialects.postgresql import JSONB
 from sqlalchemy.engine import Connection
 from sqlalchemy.exc import IntegrityError
+from sqlalchemy import event
 from sqlalchemy.pool import StaticPool
 
 from blot.reglas.combate import Pelea
@@ -201,7 +202,26 @@ class Repositorio:
         if url in ("sqlite://", "sqlite:///:memory:"):
             # Una base en memoria por conexión: con StaticPool todos usan la misma.
             opciones = {"connect_args": {"check_same_thread": False}, "poolclass": StaticPool}
+        elif url.startswith("sqlite"):
+            opciones = {"connect_args": {"timeout": 30}}  # espera hasta 30 s si otro está escribiendo
         self.engine = create_engine(url, **opciones)
+        self.sqlite = self.engine.dialect.name == "sqlite"
+        if self.sqlite and url not in ("sqlite://", "sqlite:///:memory:"):
+            @event.listens_for(self.engine, "connect")
+            def _wal(conexion, _):
+                # WAL: los que leen no esperan al que escribe, y el que escribe no espera a los que leen.
+                conexion.execute("PRAGMA journal_mode=WAL")
+
+    def _escribir(self, con: Connection) -> None:
+        """En SQLite, toma ya el permiso de escritura de la base.
+
+        SQLite no tiene SELECT ... FOR UPDATE: dos transacciones que leen al mismo
+        jugador y después lo guardan se pisarían. Con una escritura vacía al
+        principio, la segunda espera a que la primera termine y lee lo nuevo. Es
+        un candado de toda la base, pero cada transacción dura milisegundos.
+        """
+        if self.sqlite:
+            con.execute(update(ajustes).where(ajustes.c.clave == "").values(valor=None))
 
     def crear_tablas(self) -> None:
         metadata.create_all(self.engine)
@@ -218,6 +238,7 @@ class Repositorio:
         """Usa la invitación, crea al jugador y devuelve su token (se muestra una sola vez)."""
         token = secrets.token_urlsafe(32)
         with self.engine.begin() as con:
+            self._escribir(con)
             fila = con.execute(
                 select(invitaciones).where(invitaciones.c.codigo == codigo.strip().upper())
                 .with_for_update()
@@ -238,6 +259,7 @@ class Repositorio:
         Devuelve (token, jugador), o None si el código no se usó todavía.
         """
         with self.engine.begin() as con:
+            self._escribir(con)
             jugador = con.execute(select(invitaciones.c.jugador)
                                   .where(invitaciones.c.codigo == codigo.strip().upper())).scalar()
             if jugador is None:
@@ -276,6 +298,7 @@ class Repositorio:
     def bloquear(self, *ids: str) -> Iterator[Lote]:
         """Toma a los jugadores para cambiarlos; nadie más los toca hasta que termina."""
         with self.engine.begin() as con:
+            self._escribir(con)
             lote = Lote(self._tomar(con, sorted(set(ids))), con)
             yield lote
             try:
@@ -364,6 +387,7 @@ class Repositorio:
 
     def fijar_ajuste(self, clave: str, valor) -> None:
         with self.engine.begin() as con:
+            self._escribir(con)
             if con.execute(update(ajustes).where(ajustes.c.clave == clave).values(valor=valor)).rowcount == 0:
                 con.execute(insert(ajustes).values(clave=clave, valor=valor))
 
