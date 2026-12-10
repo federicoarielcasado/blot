@@ -84,6 +84,8 @@ def test_con_el_servidor_apagado(cliente):
 def test_la_pagina(cliente):
     r = cliente.get("/")
     assert r.status_code == 200 and "Panel de control" in r.text
+    assert "/fuentes/fuentes.css" in r.text
+    assert cliente.get("/fuentes/bebas-neue-400.woff2").content[:4] == b"wOF2"
 
 
 FALSO_CLOUDFLARED = """

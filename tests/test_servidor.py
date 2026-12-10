@@ -128,6 +128,17 @@ def test_sirve_la_aplicacion_el_arte_y_el_catalogo(mundo):
     assert cliente.get("/acciones/nada").status_code in (404, 405)  # la API sigue teniendo prioridad
 
 
+def test_las_fuentes_salen_del_propio_servidor(mundo):
+    cliente, _, _ = mundo
+    pagina = cliente.get("/").text
+    assert "googleapis" not in pagina and "fuentes/fuentes.css" in pagina
+    css = cliente.get("/fuentes/fuentes.css")
+    assert css.status_code == 200 and "Bebas Neue" in css.text and "Special Elite" in css.text
+    fuente = cliente.get("/fuentes/barlow-400.woff2")
+    assert fuente.status_code == 200 and fuente.content[:4] == b"wOF2"
+    assert "max-age" in fuente.headers["cache-control"]  # no cambian: se guardan una semana
+
+
 def test_bienvenida_guiada_paso_a_paso(mundo):
     cliente, reloj, repo = mundo
     a = entrar(cliente, repo)

@@ -541,5 +541,6 @@ def crear_app(config: Config | None = None) -> FastAPI:
 
     # La aplicación web y el arte: van al final, así las rutas de la API tienen prioridad.
     app.mount("/arte", Archivos(directory=ARTE, cache="public, max-age=86400"), name="arte")
+    app.mount("/fuentes", Archivos(directory=WEB / "fuentes", cache="public, max-age=604800"), name="fuentes")
     app.mount("/", Archivos(directory=WEB, html=True, cache="no-cache"), name="web")
     return app

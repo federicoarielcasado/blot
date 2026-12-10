@@ -1,0 +1,10 @@
+/* Fuentes de Blot, servidas desde el propio servidor (sin Google Fonts).
+   Solo el subconjunto latino: alcanza para el castellano (tildes, ñ, ¿¡).
+   Licencias: OFL-barlow.txt, OFL-bebas-neue.txt y LICENCIA-special-elite.txt. */
+
+@font-face { font-family: "Barlow"; font-style: normal; font-weight: 400; font-display: swap; src: url("barlow-400.woff2") format("woff2"); }
+@font-face { font-family: "Barlow"; font-style: normal; font-weight: 500; font-display: swap; src: url("barlow-500.woff2") format("woff2"); }
+@font-face { font-family: "Barlow"; font-style: normal; font-weight: 600; font-display: swap; src: url("barlow-600.woff2") format("woff2"); }
+@font-face { font-family: "Barlow"; font-style: normal; font-weight: 700; font-display: swap; src: url("barlow-700.woff2") format("woff2"); }
+@font-face { font-family: "Bebas Neue"; font-style: normal; font-weight: 400; font-display: swap; src: url("bebas-neue-400.woff2") format("woff2"); }
+@font-face { font-family: "Special Elite"; font-style: normal; font-weight: 400; font-display: swap; src: url("special-elite-400.woff2") format("woff2"); }

@@ -13,10 +13,12 @@ from pathlib import Path
 import httpx
 from fastapi import FastAPI, HTTPException, Request
 from fastapi.responses import FileResponse, JSONResponse, Response
+from fastapi.staticfiles import StaticFiles
 
 from blot.control.proceso import Control
 
 PAGINA = Path(__file__).with_name("panel.html")
+FUENTES = Path(__file__).resolve().parents[1] / "web" / "fuentes"  # las mismas del juego
 HOSTS = ("127.0.0.1", "localhost")
 
 
@@ -35,6 +37,8 @@ def crear_app(control: Control | None = None) -> FastAPI:
 
     def error(e: Exception, codigo: int = 409) -> HTTPException:
         return HTTPException(codigo, str(e))
+
+    app.mount("/fuentes", StaticFiles(directory=FUENTES), name="fuentes")
 
     @app.get("/")
     def pagina() -> FileResponse:
