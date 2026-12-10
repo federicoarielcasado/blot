@@ -35,6 +35,7 @@ from sqlalchemy import (
     Text,
     create_engine,
     delete,
+    func,
     insert,
     select,
     update,
@@ -104,6 +105,14 @@ eventos = Table(
     Column("rival", String(32), index=True),
     Column("texto", Text, nullable=False),
     Column("datos", JSON().with_variant(JSONB(), "postgresql")),
+)
+
+# Ajustes que se cambian desde el panel sin reiniciar: el aviso de problemas conocidos.
+ajustes = Table(
+    "ajustes",
+    metadata,
+    Column("clave", String(32), primary_key=True),
+    Column("valor", JSON().with_variant(JSONB(), "postgresql")),
 )
 
 invitaciones = Table(
@@ -325,16 +334,38 @@ class Repositorio:
             con.execute(insert(eventos).values(cuando=cuando.astimezone(timezone.utc), tipo=tipo,
                                                texto=texto, jugador=jugador, rival=rival, datos=datos))
 
-    def eventos(self, jugador: str | None = None, limite: int | None = 200) -> list[dict]:
+    def eventos(self, jugador: str | None = None, limite: int | None = 200,
+                tipos: tuple[str, ...] = ()) -> list[dict]:
         """Los eventos, del más nuevo al más viejo; con `jugador`, los suyos y los que lo tocan."""
         q = select(eventos).order_by(eventos.c.n.desc())
         if jugador is not None:
             q = q.where((eventos.c.jugador == jugador) | (eventos.c.rival == jugador))
+        if tipos:
+            q = q.where(eventos.c.tipo.in_(tipos))
         if limite is not None:
             q = q.limit(limite)
         with self.engine.connect() as con:
             filas = con.execute(q).mappings().all()
         return [{**f, "cuando": _utc(f["cuando"]).isoformat()} for f in filas]
+
+    def contar_eventos(self, tipo: str, jugador: str, desde: datetime | None = None) -> int:
+        q = select(func.count()).select_from(eventos).where(eventos.c.tipo == tipo, eventos.c.jugador == jugador)
+        if desde is not None:
+            q = q.where(eventos.c.cuando >= desde.astimezone(timezone.utc))
+        with self.engine.connect() as con:
+            return con.execute(q).scalar_one()
+
+    # --- Ajustes ------------------------------------------------------------
+
+    def ajuste(self, clave: str, defecto=None):
+        with self.engine.connect() as con:
+            fila = con.execute(select(ajustes.c.valor).where(ajustes.c.clave == clave)).first()
+        return defecto if fila is None else fila.valor
+
+    def fijar_ajuste(self, clave: str, valor) -> None:
+        with self.engine.begin() as con:
+            if con.execute(update(ajustes).where(ajustes.c.clave == clave).values(valor=valor)).rowcount == 0:
+                con.execute(insert(ajustes).values(clave=clave, valor=valor))
 
     # --- Respaldos ------------------------------------------------------------
 

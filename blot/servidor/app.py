@@ -25,7 +25,7 @@ from typing import Any
 from fastapi import Depends, FastAPI, Header, HTTPException, Request
 from fastapi.responses import JSONResponse
 from fastapi.staticfiles import StaticFiles
-from pydantic import BaseModel
+from pydantic import BaseModel, Field
 
 from blot.reglas import ranking, temporada
 from blot.reglas.banda import renovar_candidatos
@@ -42,7 +42,7 @@ from blot.servidor.plataforma import detectar
 from blot.servidor.monitor import Monitor
 from blot.servidor.acciones import AccionDesconocida, ArgumentosInvalidos, ejecutar, vista
 from blot.servidor.repositorio import Lote, PeleaGuardada, Repositorio
-from blot.servidor.serializacion import a_json
+from blot.servidor.serializacion import a_json, jugador_a_json
 
 
 log = logging.getLogger("blot")
@@ -79,6 +79,19 @@ class EmblemaIn(BaseModel):
 
     def emblema(self) -> Emblema:
         return Emblema(**self.model_dump())
+
+
+class Reporte(BaseModel):
+    texto: str = Field(min_length=1, max_length=2000)
+    pantalla: str = Field(default="", max_length=64)
+    contexto: str = Field(default="", max_length=4000)  # lo que se veía en la pantalla
+
+
+class Encuesta(BaseModel):
+    puntaje: int = Field(ge=1, le=5)
+    gusto: str = Field(default="", max_length=2000)
+    cambiaria: str = Field(default="", max_length=2000)
+    volveria: bool | None = None
 
 
 class Organizacion(BaseModel):
@@ -490,6 +503,33 @@ def crear_app(config: Config | None = None) -> FastAPI:
             for t in ranking.TIPOS
         }
         return {"podios": podios, "resumen": temporada.resumen(repo.leer(id), fin, params=p)}
+
+    # --- Testers -----------------------------------------------------------
+
+    @app.get("/aviso")
+    def aviso() -> dict:
+        """El aviso de problemas conocidos, que se edita desde el panel. Vacío si no hay."""
+        return repo.ajuste("aviso", {"texto": "", "version": ""})
+
+    @app.post("/reporte")
+    def reportar(datos: Reporte, request: Request, id: str = Depends(jugador_id)) -> dict:
+        """El botón «Reportar»: guarda el comentario, la pantalla y el estado del jugador."""
+        ahora = cfg.reloj()
+        if repo.contar_eventos("reporte", id, ahora - timedelta(days=1)) >= p["servidor"]["reportes_por_dia"]:
+            raise HTTPException(429, "ya mandaste muchos reportes hoy; seguí mañana o escribinos por Discord")
+        monitor.evento(ahora, "reporte", datos.texto, jugador=id, datos={
+            "pantalla": datos.pantalla, "contexto": datos.contexto,
+            "plataforma": request.state.plataforma, "estado": jugador_a_json(repo.leer(id))})
+        return {"ok": True}
+
+    @app.post("/encuesta")
+    def encuesta(datos: Encuesta, request: Request, id: str = Depends(jugador_id)) -> dict:
+        """La encuesta del cierre: una por jugador."""
+        if repo.contar_eventos("encuesta", id):
+            raise HTTPException(409, "ya respondiste la encuesta: gracias")
+        monitor.evento(cfg.reloj(), "encuesta", f"puntaje {datos.puntaje}", jugador=id,
+                       datos={**datos.model_dump(), "plataforma": request.state.plataforma})
+        return {"ok": True}
 
     @app.get("/catalogo")
     def catalogo() -> dict:

@@ -144,3 +144,27 @@ def test_bienvenida_guiada_paso_a_paso(mundo):
     assert seguir().json()["bienvenida"] == {"paso": "cadena", "numero": 4, "total": 8,
                                             "falta": "falta abrir el punto de venta"}
     assert cliente.post("/acciones/bienvenida_saltar", headers=a).json()["bienvenida"] is None
+
+
+def test_reportar_guarda_la_pantalla_y_el_estado(mundo):
+    cliente, _, repo = mundo
+    a = entrar(cliente, repo)
+    r = cliente.post("/reporte", json={"texto": "no carga el mercado", "pantalla": "mercado",
+                                       "contexto": "Mercado ..."}, headers=a)
+    assert r.status_code == 200
+    ev, = repo.eventos(tipos=("reporte",))
+    assert ev["texto"] == "no carga el mercado" and ev["datos"]["pantalla"] == "mercado"
+    assert ev["datos"]["estado"]["sucio"] == P["jugador"]["kit_efectivo_sucio"]
+    assert cliente.post("/reporte", json={"texto": ""}, headers=a).status_code == 422
+
+
+def test_encuesta_una_sola_vez_y_aviso(mundo):
+    cliente, _, repo = mundo
+    a = entrar(cliente, repo)
+    assert cliente.post("/encuesta", json={"puntaje": 4, "gusto": "las peleas"}, headers=a).status_code == 200
+    assert cliente.post("/encuesta", json={"puntaje": 5}, headers=a).status_code == 409
+    assert cliente.post("/encuesta", json={"puntaje": 9}, headers=a).status_code == 422
+    assert cliente.get("/aviso").json()["texto"] == ""
+    repo.fijar_ajuste("aviso", {"texto": "el lavadero muestra mal la caja", "version": "1"})
+    repo.fijar_ajuste("aviso", {"texto": "ya está arreglado", "version": "2"})
+    assert cliente.get("/aviso").json() == {"texto": "ya está arreglado", "version": "2"}

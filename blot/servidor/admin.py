@@ -19,7 +19,7 @@ from pathlib import Path
 from typing import Any
 
 from fastapi import APIRouter, Depends, FastAPI, Header, HTTPException, Request, Response
-from pydantic import BaseModel
+from pydantic import BaseModel, Field
 
 from blot.reglas import cola, temporada
 from blot.reglas.banda import lugares
@@ -39,6 +39,10 @@ CABECERAS_DE_AFUERA = ("cf-connecting-ip", "x-forwarded-for", "x-real-ip", "forw
 
 def iso(t: datetime | None) -> str | None:
     return t.isoformat() if t else None
+
+
+class Aviso(BaseModel):
+    texto: str = Field(default="", max_length=2000)
 
 
 class Interruptor(BaseModel):
@@ -212,6 +216,23 @@ def montar(app: FastAPI, repo: Repositorio, cfg: Any, monitor: Monitor,
     @r.get("/errores")
     def errores() -> list[dict]:
         return list(monitor.errores)
+
+    @r.get("/reportes")
+    def reportes() -> list[dict]:
+        """Lo que mandaron los testers: reportes y encuestas, del más nuevo al más viejo."""
+        return repo.eventos(tipos=("reporte", "encuesta"), limite=500)
+
+    @r.get("/aviso")
+    def ver_aviso() -> dict:
+        return repo.ajuste("aviso", {"texto": "", "version": ""})
+
+    @r.put("/aviso")
+    def fijar_aviso(datos: Aviso) -> dict:
+        valor = {"texto": datos.texto.strip(), "version": cfg.reloj().isoformat()}
+        repo.fijar_ajuste("aviso", valor)
+        monitor.evento(cfg.reloj(), "control", "aviso de problemas conocidos actualizado"
+                       if valor["texto"] else "aviso de problemas conocidos borrado")
+        return valor
 
     @r.post("/mantenimiento")
     def mantenimiento(datos: Interruptor) -> dict:

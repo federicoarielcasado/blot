@@ -97,7 +97,9 @@
   .etiqueta { display: inline-block; font-size: 11px; padding: 0 6px; border-radius: 4px; border: 1px solid var(--borde);
               color: var(--suave); margin-left: 6px; }
   .etiqueta.alerta { color: var(--alerta); border-color: #5a4626; }
-  .tipo.rechazo { color: var(--alerta); }
+  .tipo.rechazo { color: var(--alerta); } .tipo.reporte { color: var(--alerta); } .tipo.encuesta { color: var(--ok); }
+  .reporte { padding: 10px 0; border-bottom: 1px solid var(--borde); display: grid; gap: 4px; }
+  .reporte .texto { white-space: pre-wrap; }
   #mensaje { position: fixed; right: 20px; bottom: 20px; background: var(--panel2); border: 1px solid var(--borde);
              border-left: 3px solid var(--acento); border-radius: 6px; padding: 10px 14px; max-width: 420px; }
   #mensaje.error { border-left-color: var(--peligro); }
@@ -117,6 +119,7 @@
   <button data-p="resumen" class="activa">Resumen</button>
   <button data-p="jugadores">Jugadores</button>
   <button data-p="actividad">Actividad</button>
+  <button data-p="testers">Testers <span id="cuenta-reportes" class="dato"></span></button>
   <button data-p="metricas">Métricas</button>
   <button data-p="registro">Registro</button>
   <button data-p="config">Configuración</button>
@@ -179,6 +182,16 @@
       <span class="espacio"></span><a id="exportar" href="/api/admin/eventos/exportar"><button>Exportar todo (CSV)</button></a>
     </div>
     <section class="caja"><div id="lista-eventos"></div></section>
+  </div>
+
+  <!-- Testers -->
+  <div id="p-testers" class="oculto">
+    <section class="caja" style="margin-bottom:16px"><h2>Aviso de problemas conocidos</h2>
+      <div class="dato" style="margin-bottom:8px">Lo ven todos al entrar, hasta que lo cierran. Si lo cambiás, lo vuelven a ver. Vacío: no se muestra nada.</div>
+      <textarea id="aviso-texto" rows="3" maxlength="2000" style="width:100%" placeholder="Por ejemplo: el lavadero a veces muestra mal la caja; ya lo estamos arreglando."></textarea>
+      <div style="margin-top:8px"><button id="btn-aviso" class="primario">Guardar el aviso</button> <span id="aviso-version" class="dato"></span></div>
+    </section>
+    <section class="caja"><h2>Reportes y encuestas</h2><div id="lista-reportes"></div></section>
   </div>
 
   <!-- Métricas -->
@@ -482,6 +495,38 @@ function pintarEventos() {
   }
 }
 
+// --- Testers -------------------------------------------------------------
+let avisoCargado = false;
+async function refrescarReportes() {
+  const lista = await api("/api/admin/reportes");
+  const reportes = lista.filter((e) => e.tipo === "reporte").length;
+  $("cuenta-reportes").textContent = lista.length ? `(${reportes})` : "";
+  if (!avisoCargado) {
+    const a = await api("/api/admin/aviso");
+    $("aviso-texto").value = a.texto; $("aviso-version").textContent = a.version ? "guardado " + cuando(a.version) : "";
+    avisoCargado = true;
+  }
+  if (pestana !== "testers") return;
+  const caja = $("lista-reportes"); caja.replaceChildren();
+  if (!lista.length) { caja.append(el("div", { class: "vacio" }, "Nadie reportó nada todavía.")); return; }
+  for (const e of lista) {
+    const d = e.datos || {};
+    const quien = el("a", { href: "#", onclick: (ev) => { ev.preventDefault(); abrirFicha(e.jugador); } }, nombres[e.jugador] || e.jugador);
+    const cuerpo = e.tipo === "reporte"
+      ? [el("div", { class: "texto" }, e.texto), el("div", { class: "dato" }, `pantalla: ${d.pantalla || "—"} · ${plataforma(d.plataforma)}`)]
+      : [el("div", {}, `Puntaje ${d.puntaje} de 5 · ${d.volveria === true ? "volvería a jugar" : d.volveria === false ? "no volvería" : "no dijo si volvería"}`),
+         d.gusto ? el("div", { class: "texto" }, "Le gustó: " + d.gusto) : null,
+         d.cambiaria ? el("div", { class: "texto" }, "Cambiaría: " + d.cambiaria) : null];
+    caja.append(el("div", { class: "reporte" },
+      el("div", {}, el("span", { class: "tipo " + e.tipo }, e.tipo), " ", quien, " ", el("span", { class: "dato" }, cuando(e.cuando))),
+      ...cuerpo.filter(Boolean)));
+  }
+}
+$("btn-aviso").onclick = (e) => hacer(e.target, async () => {
+  const r = await api("/api/admin/aviso", { method: "PUT", body: JSON.stringify({ texto: $("aviso-texto").value }) });
+  avisoCargado = false; return r;
+}, (r) => r.texto ? "Aviso guardado: lo van a ver al entrar." : "Aviso borrado.");
+
 // --- Métricas ------------------------------------------------------------
 async function refrescarMetricas() {
   const [m, errores] = await Promise.all([api("/api/admin/metricas"), api("/api/admin/errores")]);
@@ -542,7 +587,7 @@ $("form-config").onsubmit = (ev) => {
 for (const b of document.querySelectorAll("#pestanas button")) b.onclick = () => {
   pestana = b.dataset.p;
   for (const o of document.querySelectorAll("#pestanas button")) o.classList.toggle("activa", o === b);
-  for (const p of ["resumen", "jugadores", "actividad", "metricas", "registro", "config"]) $("p-" + p).classList.toggle("oculto", p !== pestana);
+  for (const p of ["resumen", "jugadores", "actividad", "testers", "metricas", "registro", "config"]) $("p-" + p).classList.toggle("oculto", p !== pestana);
   ciclo();
 };
 for (const [id, set] of [["filtro-eventos", (v) => { filtroEv = v; pintarEventos(); }], ["filtro-jugadores", (v) => { filtroJug = v; pintarJugadores(); }]])
@@ -562,6 +607,7 @@ async function ciclo() {
     if (pestana === "resumen") { await refrescarResumen(); if (vuelta % 3 === 0) await refrescarInvitaciones(); }
     if (pestana === "jugadores" || vuelta % 5 === 0) await refrescarJugadores();
     if (pestana === "metricas") await refrescarMetricas();
+    if (pestana === "testers" || vuelta % 5 === 0) await refrescarReportes();
     if (fichaAbierta) await pintarFicha();
   } catch (e) { console.warn(e); }
 }

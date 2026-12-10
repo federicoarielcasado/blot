@@ -135,3 +135,14 @@ def test_el_panel_sabe_desde_donde_juega_cada_uno(panel):
     cliente.post("/acciones/encolar", json={"trabajo": "robar_muelle"}, headers=yo)
     ev = cliente.get(f"/admin/jugadores/{fila['id']}", headers=CLAVE).json()["eventos"][0]
     assert ev["datos"]["plataforma"] == "celular"
+
+
+def test_reportes_y_aviso_desde_el_panel(panel):
+    cliente, _, repo, _ = panel
+    yo = entrar(cliente, repo)
+    cliente.post("/reporte", json={"texto": "se cortó la pelea"}, headers=yo)
+    cliente.post("/encuesta", json={"puntaje": 3}, headers=yo)
+    assert [e["tipo"] for e in cliente.get("/admin/reportes", headers=CLAVE).json()] == ["encuesta", "reporte"]
+    r = cliente.put("/admin/aviso", json={"texto": "  el ranking tarda en cargar "}, headers=CLAVE).json()
+    assert r["texto"] == "el ranking tarda en cargar" and r["version"]
+    assert cliente.get("/aviso").json() == r == cliente.get("/admin/aviso", headers=CLAVE).json()

@@ -84,7 +84,7 @@ def crear_app(control: Control | None = None) -> FastAPI:
     def log(lineas: int = 200) -> list[str]:
         return ctl.log(min(lineas, 2000))
 
-    @app.api_route("/api/admin/{ruta:path}", methods=["GET", "POST"])
+    @app.api_route("/api/admin/{ruta:path}", methods=["GET", "POST", "PUT"])
     async def admin(ruta: str, request: Request) -> Response:
         """Pasa el pedido al servidor con la clave de administración."""
         if ctl.pid() is None:

@@ -317,6 +317,7 @@ resguardar_caja_defensa = -0.20
 
 [servidor]
 intentos_ingreso = 10               # provisorio: códigos equivocados por hora desde una misma dirección
+reportes_por_dia = 30               # provisorio: botón «Reportar», por jugador
 
 [pvp]
 rivales_sugeridos = 5
