@@ -26,7 +26,7 @@ El multiplayer asincrónico es el centro del juego, y la motivación principal e
 
 - **Servidor autoritativo**: todo cálculo que afecte un ranking (ganancias, ataques, mejoras) se resuelve en el servidor.
 - **Singleplayer solo como tutorial**: el jugador aprende a cobrar, invertir y atacar, y termina eligiendo ciudad y origen.
-- **Plataformas**: PC, web y Android.
+- **Plataformas**: PC y Android, como aplicaciones. La primera prueba se juega en el navegador, con la misma aplicación web que después se empaqueta para cada plataforma.
 - **Tecnología**: servidor en Python (FastAPI y PostgreSQL) y aplicación web responsive, que más adelante se envuelve para Google Play y Steam. Si un futuro tablero de combate lo pide, se reevalúa.
 
 **Sesión típica (juego completo)**
