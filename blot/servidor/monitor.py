@@ -44,6 +44,7 @@ class Monitor:
         self.eventos: deque[dict] = deque(maxlen=EVENTOS)
         self.errores: deque[dict] = deque(maxlen=ERRORES)
         self.numero = 0  # de evento, para pedir «desde»
+        self.persistir = None  # función que guarda el evento en la base
 
     def pedido(self, ruta: str, estado: int, ms: float, ahora: datetime,
                jugador: str | None = None) -> None:
@@ -59,11 +60,15 @@ class Monitor:
             if jugador:
                 self.vistos[jugador] = ahora
 
-    def evento(self, ahora: datetime, tipo: str, texto: str, **datos) -> None:
+    def evento(self, ahora: datetime, tipo: str, texto: str, *, jugador: str | None = None,
+               rival: str | None = None, datos: dict | None = None) -> None:
+        """Lo anota en memoria (para el panel en vivo) y, si hay base, también ahí."""
         with self._lock:
             self.numero += 1
             self.eventos.append({"n": self.numero, "cuando": ahora.isoformat(), "tipo": tipo,
-                                 "texto": texto, **datos})
+                                 "texto": texto, "jugador": jugador, "rival": rival})
+        if self.persistir is not None:
+            self.persistir(ahora, tipo, texto, jugador, rival, datos)
 
     def error(self, ahora: datetime, donde: str, detalle: str) -> None:
         with self._lock:

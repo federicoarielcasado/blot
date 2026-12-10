@@ -34,7 +34,7 @@ def test_la_ia_juega_sus_sesiones_a_lo_largo_del_dia(mundo):  # noqa: F811
     app = cliente.app
     ids = ia.poblar(repo, 5, INICIO, random.Random(2), P)
     jugadas = 0
-    for minuto in range(0, 12 * 60, 10):  # un día de servidor, repasando cada 10 minutos
+    for minuto in range(0, 12 * 60 + 10, 10):  # un día de servidor, de 10 a 22, cada 10 minutos
         reloj.t = INICIO + timedelta(minutes=minuto)
         jugadas += app.state.turno_ia()
     assert 5 <= jugadas <= 15
@@ -52,7 +52,8 @@ def test_la_ia_que_esta_peleando_entra_mas_tarde(mundo):  # noqa: F811
     with repo.bloquear(mi_id, i) as lote:
         lote.guardar(replace(lote[mi_id], nivel=6, protegido=False))
         lote.guardar(replace(lote[i], nivel=6))
-    reloj.t = repo.proxima_de(i)
-    assert cliente.post("/pelea", json={"rival": i}, headers=yo).status_code == 200
+    reloj.t = max(reloj.t, repo.proxima_de(i))  # el reloj nunca va para atrás
+    r = cliente.post("/pelea", json={"rival": i}, headers=yo)
+    assert r.status_code == 200, r.json()
     assert cliente.app.state.turno_ia() == 0
     assert repo.proxima_de(i) == reloj.t + ia.REINTENTO

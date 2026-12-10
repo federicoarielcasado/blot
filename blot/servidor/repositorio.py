@@ -32,6 +32,7 @@ from sqlalchemy import (
     MetaData,
     String,
     Table,
+    Text,
     create_engine,
     delete,
     insert,
@@ -79,6 +80,20 @@ agenda_ia = Table(
     metadata,
     Column("id", String(32), ForeignKey("jugadores.id"), primary_key=True),
     Column("proxima", DateTime(timezone=True), nullable=False),
+)
+
+# Lo que pasó: acciones, sesiones de la IA, peleas. Queda para el historial de
+# cada jugador y para analizar la temporada (calibrar la IA y el juego).
+eventos = Table(
+    "eventos",
+    metadata,
+    Column("n", Integer, primary_key=True, autoincrement=True),
+    Column("cuando", DateTime(timezone=True), nullable=False, index=True),
+    Column("tipo", String(16), nullable=False),
+    Column("jugador", String(32), index=True),
+    Column("rival", String(32), index=True),
+    Column("texto", Text, nullable=False),
+    Column("datos", JSON().with_variant(JSONB(), "postgresql")),
 )
 
 invitaciones = Table(
@@ -278,6 +293,23 @@ class Repositorio:
         with self.engine.connect() as con:
             filas = con.execute(select(agenda_ia).order_by(agenda_ia.c.proxima)).all()
         return [(f.id, _utc(f.proxima)) for f in filas]
+
+    def agregar_evento(self, cuando: datetime, tipo: str, texto: str, jugador: str | None = None,
+                       rival: str | None = None, datos: dict | None = None) -> None:
+        with self.engine.begin() as con:
+            con.execute(insert(eventos).values(cuando=cuando.astimezone(timezone.utc), tipo=tipo,
+                                               texto=texto, jugador=jugador, rival=rival, datos=datos))
+
+    def eventos(self, jugador: str | None = None, limite: int | None = 200) -> list[dict]:
+        """Los eventos, del más nuevo al más viejo; con `jugador`, los suyos y los que lo tocan."""
+        q = select(eventos).order_by(eventos.c.n.desc())
+        if jugador is not None:
+            q = q.where((eventos.c.jugador == jugador) | (eventos.c.rival == jugador))
+        if limite is not None:
+            q = q.limit(limite)
+        with self.engine.connect() as con:
+            filas = con.execute(q).mappings().all()
+        return [{**f, "cuando": _utc(f["cuando"]).isoformat()} for f in filas]
 
     # --- Respaldos ------------------------------------------------------------
 

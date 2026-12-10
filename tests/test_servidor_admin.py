@@ -65,7 +65,7 @@ def test_mantenimiento_cierra_a_los_jugadores(panel):
 def test_ia_en_pausa_y_turno_forzado(panel):
     cliente, reloj, repo, _ = panel
     i, = ia.poblar(repo, 1, INICIO, random.Random(1), P)
-    reloj.t = repo.proxima_de(i)
+    reloj.t = max(reloj.t, repo.proxima_de(i))
     cliente.post("/admin/ia", json={"activo": False}, headers=CLAVE)
     assert cliente.app.state.turno_ia() == 0
     assert cliente.post("/admin/ia/turno", headers=CLAVE).json() == {"sesiones": 1}
@@ -85,3 +85,41 @@ def test_invitaciones_y_respaldo(panel):
 def test_apagar_sin_uvicorn(panel):
     cliente, *_ = panel
     assert cliente.post("/admin/apagar", headers=CLAVE).status_code == 409
+
+
+def test_ficha_del_jugador_con_lo_que_hizo(panel):
+    cliente, _, repo, _ = panel
+    yo = entrar(cliente, repo)
+    mi_id = cliente.get("/estado", headers=yo).json()["jugador"]["id"]
+    cliente.post("/acciones/comprar", json={"articulo": "pistola"}, headers=yo)
+    cliente.post("/acciones/encolar", json={"trabajo": "robar_muelle"}, headers=yo)
+    cliente.post("/acciones/mejorar_cuartel", headers=yo)  # no alcanza: queda como rechazo
+    f = cliente.get(f"/admin/jugadores/{mi_id}", headers=CLAVE).json()
+    assert f["inventario"]["pistola"] == 1
+    assert f["trabajos"][0]["nombre"] == "robar_muelle" and f["trabajos"][0]["en_curso"]
+    assert f["energia_maxima"] and f["banda"][0]["arma"] == "navaja"
+    textos = [e["texto"] for e in f["eventos"]]
+    precio = P["armas"]["catalogo"]["pistola"]["precio"]
+    assert any("+1 pistola" in t and f"sucio −${precio:,}".replace(",", ".") in t for t in textos)
+    assert any("encoló robar_muelle" in t for t in textos)
+    assert f["eventos"][0]["tipo"] == "rechazo"
+    assert cliente.get("/admin/jugadores/nadie", headers=CLAVE).status_code == 404
+
+
+def test_la_sesion_de_la_ia_queda_explicada(panel):
+    cliente, reloj, repo, _ = panel
+    i, = ia.poblar(repo, 1, INICIO, random.Random(1), P)
+    reloj.t = max(reloj.t, repo.proxima_de(i))
+    cliente.post("/admin/ia/turno", headers=CLAVE)
+    evento = next(e for e in cliente.get(f"/admin/jugadores/{i}", headers=CLAVE).json()["eventos"]
+                  if e["tipo"] == "ia")
+    assert "encoló" in evento["texto"] and evento["datos"]["antes"]["sucio"] > evento["datos"]["despues"]["sucio"]
+
+
+def test_eventos_exportados_en_csv(panel):
+    cliente, _, repo, _ = panel
+    entrar(cliente, repo)
+    r = cliente.get("/admin/eventos/exportar", headers=CLAVE)
+    assert r.headers["content-type"].startswith("text/csv")
+    lineas = r.content.decode("utf-8-sig").splitlines()
+    assert lineas[0].startswith("n,cuando,tipo") and "ingreso" in lineas[1]

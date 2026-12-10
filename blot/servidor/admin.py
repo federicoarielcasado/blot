@@ -8,7 +8,9 @@ configurada, estas rutas no existen.
 
 from __future__ import annotations
 
+import csv
 import gzip
+import io
 import json
 import secrets
 from collections.abc import Callable
@@ -16,18 +18,27 @@ from datetime import datetime
 from pathlib import Path
 from typing import Any
 
-from fastapi import APIRouter, Depends, FastAPI, Header, HTTPException, Request
+from fastapi import APIRouter, Depends, FastAPI, Header, HTTPException, Request, Response
 from pydantic import BaseModel
 
-from blot.reglas import temporada
+from blot.reglas import cola, temporada
+from blot.reglas.banda import lugares
+from blot.reglas.combate import es_novato
 from blot.reglas.economia import patrimonio
-from blot.reglas.progresion import energia_maxima
+from blot.reglas.estado import TIPOS_NEGOCIO
+from blot.reglas.progresion import energia_maxima, respeto_acumulado
+from blot.reglas.trabajos import imprevistos_visibles
 from blot.reglas.tiempo import avanzar
 from blot.servidor.monitor import Monitor
 from blot.servidor.repositorio import Repositorio
+from blot.servidor.serializacion import a_json
 
 # Cabeceras que agregan los túneles y los proxies: el pedido no viene de esta PC.
 CABECERAS_DE_AFUERA = ("cf-connecting-ip", "x-forwarded-for", "x-real-ip", "forwarded")
+
+
+def iso(t: datetime | None) -> str | None:
+    return t.isoformat() if t else None
 
 
 class Interruptor(BaseModel):
@@ -120,6 +131,71 @@ def montar(app: FastAPI, repo: Repositorio, cfg: Any, monitor: Monitor,
                 "visto": visto.isoformat() if visto else None,
             })
         return sorted(filas, key=lambda f: -f["patrimonio"])
+
+    @r.get("/jugadores/{id}")
+    def ficha(id: str) -> dict:
+        """Todo lo de un jugador, al día, y su historial: para seguirlo y para calibrar."""
+        ahora = cfg.reloj()
+        try:
+            j = avanzar(repo.leer(id), ahora, params=p)
+        except KeyError:
+            raise HTTPException(404, "no existe ese jugador") from None
+        negocios = {}
+        for t in TIPOS_NEGOCIO:
+            n = j.negocio(t)
+            if n is None:
+                continue
+            negocios[t] = {"nivel": n.nivel, "stock": round(n.stock, 1), "caja": round(n.caja),
+                           "guardia": n.tiene_guardia, "guardia_hasta": iso(n.guardia_hasta),
+                           "guardia_arma": n.guardia_arma, "guardia_herido_hasta": iso(n.guardia_herido_hasta)}
+        trabajos = []
+        for t in j.trabajos:
+            trabajos.append({
+                "id": t.id, "nombre": t.nombre, "en_curso": t.inicio is not None,
+                "inicio": iso(t.inicio), "fin": iso(t.fin) if t.inicio else None,
+                "miembros": list(t.miembros),
+                "imprevistos": [f"{x.tipo}: {x.opcion} ({'bien' if x.salio_bien else 'mal'})" for x in t.resueltos],
+            })
+        return {
+            "id": j.id, "nombre": nombre(j), "nombre_anterior": j.nombre_anterior, "es_ia": j.es_ia,
+            "emblema": a_json(j.emblema), "retrato": j.retrato, "creado": iso(j.creado),
+            "protegido": es_novato(j, ahora, p), "marcado_hasta": iso(j.marca_hasta),
+            "nivel": j.nivel, "respeto": j.respeto,
+            "respeto_siguiente": respeto_acumulado(j.nivel + 1, p),
+            "patrimonio": patrimonio(j, params=p), "poderio": round(j.poderio, 1),
+            "sucio": j.sucio, "limpio": j.limpio,
+            "energia": round(j.energia, 1), "energia_maxima": energia_maxima(j, p),
+            "reserva_energia": j.reserva_energia,
+            "salud": round(j.salud, 1), "salud_maxima": p["salud"]["maximo"],
+            "cuartel": j.cuartel, "lugares_secuaces": lugares(j, p), "lugares_cola": cola.lugares_cola(j, p),
+            "negocios": negocios,
+            "banda": [{"id": 0, "nombre": "el jefe", "arma": j.equipo.get(0), "herido_hasta": None}] + [
+                {"id": s_.id, "nombre": s_.nombre or f"secuaz {s_.id}", "arma": j.equipo.get(s_.id),
+                 "herido_hasta": iso(s_.herido_hasta) if s_.herido(ahora) else None} for s_ in j.secuaces],
+            "inventario": dict(sorted(j.inventario.items())),
+            "trabajos": trabajos,
+            "imprevistos": a_json(imprevistos_visibles(j, ahora, params=p)),
+            "maestria": {t: {"veces": v, "escalon": cola.escalon(j, t, p)} for t, v in sorted(j.maestria.items())},
+            "defensa": [f"{x.condicion} → {x.accion}" for x in j.defensa],
+            "peleas": dict(j.peleas),
+            "historial_24h": a_json(j.historial),
+            "candidatos": a_json(j.candidatos),
+            "visto": iso(monitor.vistos.get(j.id)),
+            "eventos": repo.eventos(jugador=id, limite=300),
+        }
+
+    @r.get("/eventos/exportar")
+    def exportar_eventos() -> Response:
+        """Todos los eventos en CSV, para analizarlos en una planilla."""
+        salida = io.StringIO()
+        w = csv.writer(salida)
+        w.writerow(["n", "cuando", "tipo", "jugador", "organizacion", "rival", "texto", "datos"])
+        nombres = {j.id: j.nombre for j in repo.todos()}
+        for e in reversed(repo.eventos(limite=None)):
+            w.writerow([e["n"], e["cuando"], e["tipo"], e["jugador"] or "", nombres.get(e["jugador"], ""),
+                        e["rival"] or "", e["texto"], json.dumps(e["datos"], ensure_ascii=False) if e["datos"] else ""])
+        return Response(salida.getvalue().encode("utf-8-sig"), media_type="text/csv; charset=utf-8",
+                        headers={"Content-Disposition": "attachment; filename=blot-eventos.csv"})
 
     @r.get("/metricas")
     def metricas() -> dict:

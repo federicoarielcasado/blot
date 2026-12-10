@@ -23,7 +23,9 @@ from blot.reglas.combate import cerrar, iniciar, programar_defensa
 from blot.reglas.estado import Jugador, nuevo_jugador
 from blot.reglas.organizacion import identidad_ia
 from blot.reglas.temporada import fecha_local, zona
+from blot.reglas.tiempo import avanzar
 from blot.servidor import pvp
+from blot.servidor.cambios import describir, foto
 from blot.servidor.repositorio import Repositorio
 from blot.sim.mundo import ATAQUES_POR_SESION, DEFENSA, _reponer, blancos, pelear
 from blot.sim.simulacion import energia_reservada, horas_del_dia, perfiles, sesion
@@ -95,8 +97,8 @@ def _atacar(j: Jugador, mundo: SimpleNamespace, ahora: datetime, rng: random.Ran
 
 
 def jugar_sesion(repo: Repositorio, id: str, ahora: datetime, rng: random.Random,
-                 p: dict) -> list[dict] | None:
-    """Una entrada de un rival: devuelve sus ataques, o None si no pudo jugar (estaba peleando)."""
+                 p: dict) -> dict | None:
+    """Una entrada de un rival: qué cambió y sus ataques, o None si no pudo jugar (estaba peleando)."""
     ids = repo.ids()
     with repo.bloquear(*ids) as lote:
         en_curso = pvp.al_dia(lote, ahora, rng, p)
@@ -104,26 +106,28 @@ def jugar_sesion(repo: Repositorio, id: str, ahora: datetime, rng: random.Random
             return None
         libres = {i: lote[i] for i in ids if i not in en_curso and i != id}
         mundo = SimpleNamespace(jugadores=libres, cambiados=set(), ataques=[])
+        antes = avanzar(lote[id], ahora, params=p)
         j = sesion(lote[id], ahora, rng, perfil(p), p, [],
                    pvp=lambda j, t: _atacar(j, mundo, t, rng, p))
         lote.guardar(j)
         for otro in mundo.cambiados:
             lote.guardar(mundo.jugadores[otro])
-    return mundo.ataques
+    return {"ataques": mundo.ataques, "cambios": describir(antes, j),
+            "antes": foto(antes), "despues": foto(j)}
 
 
 def correr(repo: Repositorio, ahora: datetime, rng: random.Random,
-           p: dict) -> list[tuple[str, list[dict]]]:
+           p: dict) -> list[tuple[str, dict]]:
     """Juega las sesiones que ya tocaban y agenda las siguientes.
 
-    Devuelve (rival, sus ataques) por cada sesión jugada.
+    Devuelve (rival, lo que hizo) por cada sesión jugada.
     """
     jugadas = []
     for id in repo.agenda_vencida(ahora):
-        ataques = jugar_sesion(repo, id, ahora, rng, p)
-        if ataques is None:
+        hizo = jugar_sesion(repo, id, ahora, rng, p)
+        if hizo is None:
             repo.agendar(id, ahora + REINTENTO)
             continue
-        jugadas.append((id, ataques))
+        jugadas.append((id, hizo))
         repo.agendar(id, proxima_sesion(id, ahora, p))
     return jugadas

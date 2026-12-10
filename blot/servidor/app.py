@@ -32,8 +32,10 @@ from blot.reglas.estado import AccionInvalida, Emblema, Jugador, nuevo_jugador
 from blot.reglas.organizacion import cambiar_identidad, fundar
 from blot.reglas.parametros import cargar
 from blot.reglas.rivales import hora_de_sugeridos, sugeridos, ver_rival
+from blot.reglas.tiempo import avanzar
 from blot.servidor import admin, ia, pvp
 from blot.servidor.admin import respaldar
+from blot.servidor.cambios import describir, foto
 from blot.servidor.monitor import Monitor
 from blot.servidor.acciones import AccionDesconocida, ArgumentosInvalidos, ejecutar, vista
 from blot.servidor.repositorio import Lote, PeleaGuardada, Repositorio
@@ -103,6 +105,7 @@ def crear_app(config: Config | None = None) -> FastAPI:
     repo = Repositorio(cfg.url)
     repo.crear_tablas()
     monitor = Monitor(cfg.reloj())
+    monitor.persistir = repo.agregar_evento
 
     def turno_ia(forzar: bool = False) -> int:
         """Juega las sesiones de la IA que tocan, si el servidor y la temporada están abiertos."""
@@ -115,13 +118,13 @@ def crear_app(config: Config | None = None) -> FastAPI:
             if cfg.inicio is not None and temporada.estado(cfg.inicio, ahora, params=p) != "en_curso":
                 return 0
         jugadas = ia.correr(repo, ahora, cfg.rng(), p)
-        for id, ataques in jugadas:
-            texto = f"{id} jugó su sesión"
-            if ataques:
-                texto += ": " + ", ".join(
-                    f"{a['negocio'] or 'ataque'} a {a['rival']} ({a['final']}, ${a['botin']:,})"
-                    for a in ataques)
-            monitor.evento(ahora, "ia", texto, jugador=id)
+        for id, hizo in jugadas:
+            monitor.evento(ahora, "ia", f"{id} jugó su sesión: " + ("; ".join(hizo["cambios"]) or "nada"),
+                           jugador=id, datos=hizo)
+            for a in hizo["ataques"]:
+                que = f"golpe al {a['negocio']}" if a["negocio"] else "ataque"
+                monitor.evento(ahora, "pelea", f"{id}: {que} a {a['rival']} → {a['final']} "
+                               f"(${a['botin']:,})", jugador=id, rival=a["rival"], datos=a)
         return len(jugadas)
 
     def hacer_respaldo() -> Path | None:
@@ -296,16 +299,29 @@ def crear_app(config: Config | None = None) -> FastAPI:
     @app.post("/acciones/{accion}")
     def accion(accion: str, args: dict[str, Any] | None = None, id: str = Depends(jugador_id),
                ahora: datetime = Depends(ahora_abierto)) -> dict:
-        with tomar(ahora, id) as (lote, en_curso):
-            libre(en_curso, id)
-            try:
-                j = ejecutar(lote[id], accion, args or {}, ahora, cfg.rng(), p)
-            except AccionDesconocida:
-                raise HTTPException(404, f"no existe la acción «{accion}»") from None
-            except ArgumentosInvalidos as e:
-                raise HTTPException(422, str(e)) from None
-            lote.guardar(j)
-        monitor.evento(ahora, "accion", f"{j.nombre or id}: {accion}", jugador=id)
+        antes = None
+        try:
+            with tomar(ahora, id) as (lote, en_curso):
+                libre(en_curso, id)
+                antes = avanzar(lote[id], ahora, params=p)
+                try:
+                    j = ejecutar(lote[id], accion, args or {}, ahora, cfg.rng(), p)
+                except AccionDesconocida:
+                    raise HTTPException(404, f"no existe la acción «{accion}»") from None
+                except ArgumentosInvalidos as e:
+                    raise HTTPException(422, str(e)) from None
+                lote.guardar(j)
+        except AccionInvalida as e:
+            # Lo que intentó y no pudo: muestra dónde se traba el juego. Se anota fuera de la
+            # transacción, que ya se deshizo.
+            monitor.evento(ahora, "rechazo", f"{id} quiso {accion}: {e}", jugador=id,
+                           datos={"accion": accion, "args": args, "motivo": str(e),
+                                  "estado": foto(antes) if antes else None})
+            raise
+        cambios = describir(antes, j)
+        monitor.evento(ahora, "accion", f"{id} {accion}: " + ("; ".join(cambios) or "sin cambios"),
+                       jugador=id, datos={"accion": accion, "args": args, "cambios": cambios,
+                                          "antes": foto(antes), "despues": foto(j)})
         return vista(j, ahora, p)
 
     # --- Rivales ---------------------------------------------------------
@@ -351,15 +367,16 @@ def crear_app(config: Config | None = None) -> FastAPI:
                                   negocio=datos.negocio, params=p)
             if pelea.final is not None:  # golpe a un negocio sin guardia: sale bien solo
                 res = pvp.terminar(lote, a, d, pelea, ahora, cfg.rng(), p)
-                monitor.evento(ahora, "pelea", f"{id} golpeó {datos.negocio} de {datos.rival} "
-                               f"sin guardia (${res.botin:,})", jugador=id)
+                monitor.evento(ahora, "pelea", f"{id} golpeó el {datos.negocio} de {datos.rival} "
+                               f"sin guardia (${res.botin:,})", jugador=id, rival=datos.rival,
+                               datos=a_json(res))
                 return {"pelea": None, "resultado": a_json(res)}
             lote.guardar(a)
             lote.guardar(d)
             lote.guardar_pelea(id, datos.rival, pelea, ahora)
             pg = PeleaGuardada(id, datos.rival, pelea, ahora)
         monitor.evento(ahora, "pelea", f"{id} empezó {'un golpe' if datos.negocio else 'un ataque'} "
-                       f"contra {datos.rival}", jugador=id)
+                       f"contra {datos.rival}", jugador=id, rival=datos.rival)
         return {"pelea": pvp.vista_pelea(pg, id), "resultado": None}
 
     @app.post("/pelea/ronda")
@@ -377,7 +394,8 @@ def crear_app(config: Config | None = None) -> FastAPI:
             res = pvp.terminar(lote, lote[pg.atacante], lote[pg.defensor], pelea, ahora,
                                cfg.rng(), p)
         monitor.evento(ahora, "pelea", f"{pg.atacante} contra {pg.defensor}: {res.final} en "
-                       f"{len(pelea.rondas)} rondas (${res.botin:,})", jugador=id)
+                       f"{len(pelea.rondas)} rondas (${res.botin:,})", jugador=id, rival=pg.defensor,
+                       datos={**a_json(res), "rondas": a_json(pelea.rondas)})
         return {"pelea": pvp.vista_pelea(pg, id), "resultado": a_json(res)}
 
     # --- Ranking y cierre ------------------------------------------------
