@@ -2,7 +2,7 @@
 
 import { api } from "../api.js";
 import { emblemaSvg } from "../emblema.js";
-import { NEGOCIOS } from "../textos.js";
+import { ARMAS, NEGOCIOS, articulo } from "../textos.js";
 import { avisar, capital, el, html, plata } from "../util.js";
 
 const CONDICIONES = {
@@ -132,7 +132,7 @@ function poderPropio(juego) {
   const cat = juego.catalogo;
   const miembros = [["El jefe", j.equipo["0"]], ...j.secuaces.map((s) => [s.nombre || `Secuaz ${s.id}`, j.equipo[String(s.id)]])];
   return el("section", { class: "tarjeta" }, el("h2", {}, "Tu banda"),
-    el("dl", { class: "clave-valor" }, ...miembros.flatMap(([n, a]) => [el("dt", {}, n), el("dd", {}, a ? `${a.replaceAll("_", " ")} (${cat.armas.catalogo[a].poder})` : "sin arma")])),
+    el("dl", { class: "clave-valor" }, ...miembros.flatMap(([n, a]) => [el("dt", {}, n), el("dd", {}, a ? `${(ARMAS[a] ?? a).toLowerCase()} (${cat.armas.catalogo[a].poder})` : "sin arma")])),
     el("p", { class: "suave", style: { fontSize: "13px", marginBottom: 0 } },
       "En una pelea va toda la banda que no esté trabajando. Las armas se reparten en Banda."),
     el("dl", { class: "clave-valor", style: { marginTop: "10px" } },
@@ -198,7 +198,7 @@ function pantallaPelea(juego) {
         el("dt", {}, "Plata"), el("dd", { style: { color: plataMia >= 0 ? "var(--ok)" : "var(--peligro)" } }, (plataMia >= 0 ? "+" : "−") + plata(Math.abs(plataMia)) + " sucio"),
         el("dt", {}, "Respeto"), el("dd", {}, "+" + (yoAtaco ? res.respeto_atacante : res.respeto_defensor)),
         res.objeto_robado ? el("dt", {}, "Objeto") : null,
-        res.objeto_robado ? el("dd", {}, `${gane ? "te llevaste" : "te sacaron"} ${res.objeto_robado.replaceAll("_", " ")}`) : null,
+        res.objeto_robado ? el("dd", {}, `${gane ? "te llevaste" : "te sacaron"} ${articulo(res.objeto_robado).toLowerCase()}`) : null,
         res.heridos?.length ? el("dt", {}, "Heridos") : null,
         res.heridos?.length ? el("dd", {}, `${res.heridos.length} de la banda que perdió`) : null),
       el("div", { class: "pie" }, Object.assign(el("button", { class: "primario" }, "Volver"), {

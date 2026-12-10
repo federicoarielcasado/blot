@@ -2,7 +2,7 @@
 
 import { codigoGuardado } from "../api.js";
 import { emblemaSvg } from "../emblema.js";
-import { IMPREVISTOS, NEGOCIOS, TRABAJOS, retrato } from "../textos.js";
+import { ARMAS, IMPREVISTOS, NEGOCIOS, TRABAJOS, retrato } from "../textos.js";
 import { duracion, el, fechaCorta, fmt, hora, html, plata } from "../util.js";
 
 export function pantallaInicio(juego) {
@@ -113,8 +113,8 @@ export function pantallaInicio(juego) {
   const banda = el("section", { class: "tarjeta" },
     el("h2", {}, "Banda", el("small", {}, `${sueltos} de ${juego.estado.lugares_secuaces + 1}`)),
     el("dl", { class: "clave-valor" },
-      el("dt", {}, "El jefe"), el("dd", {}, j.equipo["0"] ?? "sin arma"),
-      ...j.secuaces.flatMap((s) => [el("dt", {}, s.nombre || `Secuaz ${s.id}`), el("dd", {}, j.equipo[String(s.id)] ?? "sin arma")])),
+      el("dt", {}, "El jefe"), el("dd", {}, arma(j.equipo["0"])),
+      ...j.secuaces.flatMap((s) => [el("dt", {}, s.nombre || `Secuaz ${s.id}`), el("dd", {}, arma(j.equipo[String(s.id)]))])),
     j.candidatos?.length ? el("p", { class: "suave", style: { fontSize: "13px", marginBottom: 0 } },
       `Hoy hay ${j.candidatos.length} candidatos buscando trabajo.`) : null,
     el("div", { class: "pie" }, el("a", { class: "boton", href: "#banda" }, "Ver la banda")));
@@ -161,3 +161,5 @@ function frase(j) {
   if (j.historial.some((p) => p.rol === "defensa")) return "Anoche alguien probó la puerta. Va a volver.";
   return "La niebla baja sobre los galpones. Buen momento para trabajar.";
 }
+
+const arma = (clave) => (clave ? (ARMAS[clave] ?? clave).toLowerCase() : "sin arma");
