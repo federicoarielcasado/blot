@@ -99,15 +99,18 @@ blot/
 ├── blot/
 │   ├── reglas/      Reglas del juego, puras y sin estado global. Las usan la simulación y el servidor.
 │   ├── sim/         Simulación de temporada con perfiles de jugador.
-│   └── servidor/    API FastAPI: estado en la base, invitaciones y acciones.
+│   ├── servidor/    API FastAPI: estado en la base, invitaciones, acciones e IA.
+│   ├── control/     Panel de control local para manejar y seguir el servidor.
+│   └── web/         Aplicación web del jugador (HTML, CSS y JavaScript, sin compilar).
 ├── datos/           parametros.toml: todos los números del juego.
 ├── tests/           Pruebas con pytest.
 ├── docs/
-│   ├── diseno.md    Copia del documento de diseño (el original vivo está aparte).
+│   ├── diseno.md    Documento de diseño.
 │   ├── simulacion.md  Resultados de la simulación y calibración.
+│   ├── prueba.md    Paso a paso para preparar y seguir una prueba.
 │   ├── arte/        Íconos (SVG), ilustraciones (WebP) y hojas para mostrar.
 │   └── maqueta/     Capturas de las pantallas maquetadas.
-└── herramientas/
+└── herramientas/    Prueba de carga.
     └── arte/        Scripts del pipeline de arte (recorte de grillas, vectorizado, color, hojas).
 ```
 
@@ -154,6 +157,8 @@ El paso a paso para preparar y seguir una prueba está en [docs/prueba.md](docs/
 Para medir cuánto aguanta el servidor, `python herramientas/carga.py --jugadores 35 --minutos 2` levanta una copia en una base temporal y la hace jugar sin pausa.
 
 ## Principios del código
+
+Para sumarse al desarrollo, ver [CONTRIBUTING.md](CONTRIBUTING.md).
 
 - **Las reglas son funciones puras**: reciben el estado y el momento (`ahora`) y devuelven el estado nuevo. Nada lee el reloj por su cuenta, así la simulación puede adelantar el tiempo y el servidor calcula la producción aunque haya estado cerrado.
 - **Ningún número vive en el código**: todo sale de `datos/parametros.toml`.
