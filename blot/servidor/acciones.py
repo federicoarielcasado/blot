@@ -15,7 +15,7 @@ from datetime import datetime
 from blot.reglas import banda, cola, economia, mercado, trabajos
 from blot.reglas.combate import programar_defensa
 from blot.reglas.estado import AccionInvalida, Jugador, ReglaDefensa
-from blot.reglas.progresion import energia_maxima
+from blot.reglas.progresion import energia_maxima, respeto_acumulado
 from blot.reglas.tiempo import avanzar
 from blot.servidor.serializacion import a_json
 
@@ -157,12 +157,16 @@ def vista(j: Jugador, ahora: datetime, p: dict) -> dict:
     """
     j = avanzar(j, ahora, params=p)
     estado = a_json(j)
-    for t in estado["trabajos"]:
+    for t, tr in zip(estado["trabajos"], j.trabajos):
         del t["dados"]
+        t["fin"] = tr.fin.isoformat() if tr.inicio else None  # para la barra de progreso
     return {
         "jugador": estado,
         "patrimonio": economia.patrimonio(j, params=p),
         "energia_maxima": energia_maxima(j, p),
+        "salud_maxima": p["salud"]["maximo"],
+        "respeto_nivel": respeto_acumulado(j.nivel, p),        # el respeto con que se llegó al nivel
+        "respeto_siguiente": respeto_acumulado(j.nivel + 1, p),
         "lugares_cola": cola.lugares_cola(j, p),
         "lugares_secuaces": banda.lugares(j, p),
         "trabajos_disponibles": trabajos.disponibles(j, ahora, params=p),

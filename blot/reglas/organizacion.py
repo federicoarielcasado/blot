@@ -71,14 +71,18 @@ def fundar(
     *,
     nombres_ocupados: set[str] = frozenset(),
     emblemas_ocupados: set[Emblema] = frozenset(),
+    retrato: str | None = None,
     params: dict | None = None,
 ) -> Jugador:
-    """Crea la organización: paso 3 de la bienvenida."""
+    """Crea la organización: paso 3 de la bienvenida. El jefe elige además su retrato."""
     p = params or cargar()
     if j.nombre:
         raise AccionInvalida("ya tenés una organización")
+    if retrato is not None and retrato not in p["organizacion"]["retratos_jugador"]:
+        raise AccionInvalida("ese retrato no existe")
     return replace(j, nombre=validar_nombre(nombre, nombres_ocupados, p),
-                   emblema=validar_emblema(emblema, emblemas_ocupados, p))
+                   emblema=validar_emblema(emblema, emblemas_ocupados, p),
+                   retrato=retrato if retrato is not None else j.retrato)
 
 
 def cambiar_identidad(

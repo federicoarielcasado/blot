@@ -17,5 +17,9 @@ servidor = ["fastapi>=0.115", "uvicorn>=0.30", "sqlalchemy>=2", "psycopg[binary]
 [tool.setuptools.packages.find]
 include = ["blot*"]
 
+[tool.setuptools.package-data]
+"blot" = ["web/*.html", "web/*.css", "web/img/*", "web/js/*.js", "web/js/pantallas/*.js"]   # la aplicación web la sirve el servidor
+"blot.control" = ["*.html"]
+
 [tool.pytest.ini_options]
 testpaths = ["tests"]

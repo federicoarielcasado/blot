@@ -133,6 +133,8 @@ python -m blot.servidor poblar 20      # los rivales de la IA
 python -m blot.servidor correr         # API en http://127.0.0.1:8000 (documentación en /docs); la IA juega sola
 ```
 
+Con el servidor andando, el juego se abre en http://127.0.0.1:8000: se entra con el código de invitación, que sirve también para entrar desde otro dispositivo. Por ahora está la versión de escritorio con Inicio; las demás pestañas llegan de a una.
+
 Para manejarlo desde la PC hay un panel de control local:
 
 ```

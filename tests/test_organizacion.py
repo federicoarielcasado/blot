@@ -72,3 +72,10 @@ def test_la_ia_recibe_identidad_libre():
     assert ia.nombre and ia.nombre != "Los Medina" and "familia" not in ia.nombre.lower()
     assert ia.emblema != ANCLA and ia.emblema.simbolo in P["organizacion"]["simbolos"]
     assert ia.retrato in P["nombres"]["retratos"]["lideres"]
+
+
+def test_el_jefe_elige_su_retrato():
+    j = fundar(nuevo(), "Los Paz", ANCLA, T0, retrato="jugador_04", params=P)
+    assert j.retrato == "jugador_04"
+    with pytest.raises(AccionInvalida, match="retrato"):
+        fundar(nuevo(), "Los Paz", ANCLA, T0, retrato="lider_01", params=P)
