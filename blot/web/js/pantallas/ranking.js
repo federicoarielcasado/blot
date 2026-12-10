@@ -4,6 +4,7 @@ import { api } from "../api.js";
 import { emblemaSvg } from "../emblema.js";
 import { TRABAJOS } from "../textos.js";
 import { capital, el, fmt, html, logo, plata } from "../util.js";
+import { encuesta } from "../testers.js";
 
 const TIPOS = {
   patrimonio: { titulo: "Patrimonio", texto: "Limpio, más lo invertido en negocios y equipo, más la mitad del sucio.", formato: (v) => plata(Math.round(v)) },
@@ -83,6 +84,7 @@ export async function pantallaCierre(raiz) {
           el("dt", {}, "Maestrías"), el("dd", {}, maestrias.length
             ? maestrias.map(([n, e]) => `${(TRABAJOS[n] ?? n).toLowerCase()} (${ESCALONES[e]})`).join(", ")
             : "ninguna"))),
+      encuesta(),
       el("p", { class: "suave" }, "La próxima temporada arranca de cero. Gracias por jugar la prueba."));
   } catch (e) {
     caja.append(el("p", { class: "suave" }, capital(e.message) + "."));

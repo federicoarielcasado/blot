@@ -15,6 +15,7 @@ import { pantallaMercado } from "./pantallas/mercado.js";
 import { pantallaCombate } from "./pantallas/combate.js";
 import { pantallaRanking } from "./pantallas/ranking.js";
 import { guia, pantallaPractica } from "./pantallas/bienvenida.js";
+import { avisoConocido, botonReportar } from "./testers.js";
 import { PESTANAS } from "./textos.js";
 import { avisar, capital, el, fmt, html, logo, plata } from "./util.js";
 
@@ -135,7 +136,9 @@ export class Juego {
     );
     this.contenido = el("main", { class: "contenido" });
     this.guia = el("div");
-    this.raiz.replaceChildren(cabecera, this.contenido, this.guia);
+    const aviso = el("div");
+    this.raiz.replaceChildren(cabecera, aviso, this.contenido, this.guia, ...botonReportar(this));
+    avisoConocido().then((nodo) => nodo && aviso.replaceChildren(nodo));
     this.pintarCabecera();
     if (!j) return;
   }

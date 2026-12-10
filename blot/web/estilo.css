@@ -347,3 +347,20 @@ button.enlace { background: none; border: 0; padding: 0; color: var(--suave); te
 button.enlace:hover { color: var(--texto); background: none; }
 .llegada-frase { font-size: 18px; line-height: 1.6; min-height: 5em; }
 .ayuda { background: #4fb3bf14; border-left: 3px solid var(--acento); padding: 10px 14px; border-radius: 6px; font-size: 14px; line-height: 1.45; margin: 12px 0; }
+
+/* --- Testers -------------------------------------------------------------- */
+.reportar { position: fixed; left: 24px; bottom: 24px; z-index: 20; background: #121316f0; border: 1px solid var(--borde); font-size: 12px; }
+.contenido { padding-bottom: 80px; }
+.dialogo { background: var(--tarjeta); color: var(--texto); border: 1px solid var(--borde); border-radius: var(--radio); width: min(520px, 92vw); padding: 22px 24px; }
+.dialogo::backdrop { background: #000a; }
+.dialogo h2 { margin: 0 0 6px; }
+.dialogo form { display: grid; gap: 12px; }
+textarea { font: 14px var(--ui); color: var(--texto); background: #0b0c0e; border: 1px solid var(--borde); border-radius: 8px; padding: 10px; resize: vertical; width: 100%; box-sizing: border-box; }
+.aviso-conocido { display: flex; gap: 14px; align-items: center; margin: 14px 32px 0; padding: 10px 16px; max-width: 1296px; border: 1px solid var(--alerta); border-radius: 8px; background: #d1a04a14; font-size: 14px; }
+.aviso-conocido span { flex: 1; }
+.encuesta { display: grid; gap: 10px; justify-items: start; }
+.encuesta textarea { justify-self: stretch; }
+.encuesta label { font-size: 14px; }
+.puntaje { display: flex; gap: 8px; }
+.puntaje button { width: 42px; }
+.error { color: var(--peligro); margin: 0; }
