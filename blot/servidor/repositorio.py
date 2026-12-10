@@ -20,7 +20,7 @@ import secrets
 from collections.abc import Iterator
 from contextlib import contextmanager
 from dataclasses import dataclass, field
-from datetime import datetime
+from datetime import datetime, timezone
 
 from sqlalchemy import (
     JSON,
@@ -33,6 +33,7 @@ from sqlalchemy import (
     String,
     Table,
     create_engine,
+    delete,
     insert,
     select,
     update,
@@ -42,9 +43,10 @@ from sqlalchemy.engine import Connection
 from sqlalchemy.exc import IntegrityError
 from sqlalchemy.pool import StaticPool
 
+from blot.reglas.combate import Pelea
 from blot.reglas.estado import AccionInvalida, Jugador
 from blot.reglas.organizacion import clave
-from blot.servidor.serializacion import jugador_a_json, jugador_de_json
+from blot.servidor.serializacion import a_json, de_json, jugador_a_json, jugador_de_json
 
 metadata = MetaData()
 
@@ -58,6 +60,17 @@ jugadores = Table(
     Column("token_hash", String(64), unique=True),
     Column("nombre_clave", String(64), unique=True),   # nombre de la organización, comparable
     Column("emblema_clave", String(64), unique=True),
+)
+
+# Una pelea por rondas a medio jugar. Cada jugador está en una sola a la vez,
+# como atacante o como defensor; mientras dura, ninguno de los dos puede actuar.
+peleas = Table(
+    "peleas",
+    metadata,
+    Column("atacante", String(32), ForeignKey("jugadores.id"), primary_key=True),
+    Column("defensor", String(32), ForeignKey("jugadores.id"), nullable=False, unique=True),
+    Column("estado", JSON().with_variant(JSONB(), "postgresql"), nullable=False),
+    Column("ultima", DateTime(timezone=True), nullable=False),  # última ronda o inicio
 )
 
 invitaciones = Table(
@@ -89,12 +102,42 @@ def _columnas(j: Jugador) -> dict:
     }
 
 
+@dataclass(frozen=True)
+class PeleaGuardada:
+    atacante: str
+    defensor: str
+    pelea: Pelea
+    ultima: datetime
+
+
 @dataclass
 class Lote:
     """Los jugadores bloqueados en una transacción. Lo que se `guarda` se escribe al salir."""
 
     jugadores: dict[str, Jugador]
+    con: Connection | None = None
     cambios: dict[str, Jugador] = field(default_factory=dict)
+
+    def pelea(self, id: str) -> PeleaGuardada | None:
+        """La pelea en curso del jugador, como atacante o como defensor."""
+        fila = self.con.execute(
+            select(peleas).where((peleas.c.atacante == id) | (peleas.c.defensor == id))
+        ).first()
+        if fila is None:
+            return None
+        ultima = fila.ultima if fila.ultima.tzinfo else fila.ultima.replace(tzinfo=timezone.utc)
+        return PeleaGuardada(fila.atacante, fila.defensor, de_json(Pelea, fila.estado), ultima)
+
+    def guardar_pelea(self, atacante: str, defensor: str, pelea: Pelea, ahora: datetime) -> None:
+        # En UTC: SQLite guarda la hora sin zona y al leerla se toma como UTC.
+        fila = {"estado": a_json(pelea), "ultima": ahora.astimezone(timezone.utc)}
+        if self.con.execute(select(peleas.c.atacante).where(peleas.c.atacante == atacante)).first():
+            self.con.execute(update(peleas).where(peleas.c.atacante == atacante).values(**fila))
+        else:
+            self.con.execute(insert(peleas).values(atacante=atacante, defensor=defensor, **fila))
+
+    def borrar_pelea(self, atacante: str) -> None:
+        self.con.execute(delete(peleas).where(peleas.c.atacante == atacante))
 
     def __getitem__(self, id: str) -> Jugador:
         return self.cambios.get(id, self.jugadores[id])
@@ -139,7 +182,7 @@ class Repositorio:
             con.execute(insert(jugadores).values(
                 id=j.id, es_ia=j.es_ia, token_hash=hash_token(token), version=1, **_columnas(j)))
             con.execute(update(invitaciones).where(invitaciones.c.codigo == fila.codigo)
-                        .values(jugador=j.id, usada=ahora))
+                        .values(jugador=j.id, usada=ahora.astimezone(timezone.utc)))
         return token
 
     def id_por_token(self, token: str) -> str | None:
@@ -171,7 +214,7 @@ class Repositorio:
     def bloquear(self, *ids: str) -> Iterator[Lote]:
         """Toma a los jugadores para cambiarlos; nadie más los toca hasta que termina."""
         with self.engine.begin() as con:
-            lote = Lote(self._tomar(con, sorted(set(ids))))
+            lote = Lote(self._tomar(con, sorted(set(ids))), con)
             yield lote
             try:
                 for j in lote.cambios.values():
@@ -179,6 +222,17 @@ class Repositorio:
                                 .values(version=jugadores.c.version + 1, **_columnas(j)))
             except IntegrityError as e:
                 raise AccionInvalida("ese nombre o emblema ya lo tiene otra organización") from e
+
+    def rival_en_pelea(self, id: str) -> str | None:
+        """Con quién está peleando el jugador, sin bloquear: para saber a quién bloquear."""
+        with self.engine.connect() as con:
+            fila = con.execute(
+                select(peleas.c.atacante, peleas.c.defensor)
+                .where((peleas.c.atacante == id) | (peleas.c.defensor == id))
+            ).first()
+        if fila is None:
+            return None
+        return fila.defensor if fila.atacante == id else fila.atacante
 
     def _tomar(self, con: Connection, ids: list[str]) -> dict[str, Jugador]:
         filas = con.execute(

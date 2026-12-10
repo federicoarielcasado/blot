@@ -10,7 +10,8 @@ from __future__ import annotations
 
 import random
 import secrets
-from collections.abc import Callable
+from collections.abc import Callable, Iterator
+from contextlib import contextmanager
 from dataclasses import dataclass, field
 from datetime import datetime, timezone
 from typing import Any
@@ -19,13 +20,17 @@ from fastapi import Depends, FastAPI, Header, HTTPException, Request
 from fastapi.responses import JSONResponse
 from pydantic import BaseModel
 
-from blot.reglas import temporada
+from blot.reglas import ranking, temporada
 from blot.reglas.banda import renovar_candidatos
-from blot.reglas.estado import AccionInvalida, Emblema, nuevo_jugador
+from blot.reglas.combate import es_venganza, iniciar, jugar_ronda
+from blot.reglas.estado import AccionInvalida, Emblema, Jugador, nuevo_jugador
 from blot.reglas.organizacion import cambiar_identidad, fundar
 from blot.reglas.parametros import cargar
+from blot.reglas.rivales import hora_de_sugeridos, sugeridos, ver_rival
+from blot.servidor import pvp
 from blot.servidor.acciones import AccionDesconocida, ArgumentosInvalidos, ejecutar, vista
-from blot.servidor.repositorio import Repositorio
+from blot.servidor.repositorio import Lote, PeleaGuardada, Repositorio
+from blot.servidor.serializacion import a_json
 
 
 def _ahora_utc() -> datetime:
@@ -67,6 +72,17 @@ class CambioIdentidad(BaseModel):
     emblema: EmblemaIn | None = None
 
 
+class Ataque(BaseModel):
+    rival: str
+    negocio: str | None = None
+    enfoque: str = "frontal"
+
+
+class RondaIn(BaseModel):
+    accion: str               # «atacar» o «escapar»
+    objeto: str | None = None  # venda o adrenalina al atacar; bomba de humo al escapar
+
+
 def crear_app(config: Config | None = None) -> FastAPI:
     cfg = config or Config()
     p = cfg.params
@@ -105,6 +121,20 @@ def crear_app(config: Config | None = None) -> FastAPI:
         otros = [o for o in repo.todos() if o.id != propio]
         return {o.nombre for o in otros if o.nombre}, {o.emblema for o in otros if o.emblema}
 
+    @contextmanager
+    def tomar(ahora: datetime, *ids: str) -> Iterator[tuple[Lote, dict[str, PeleaGuardada]]]:
+        """Bloquea a los jugadores (y a sus rivales de pelea) y resuelve las peleas vencidas."""
+        rivales = [r for i in ids if (r := repo.rival_en_pelea(i)) is not None]
+        try:
+            with repo.bloquear(*ids, *rivales) as lote:
+                yield lote, pvp.al_dia(lote, ahora, cfg.rng(), p)
+        except KeyError as e:
+            raise HTTPException(404, f"no existe el jugador {e}") from None
+
+    def libre(en_curso: dict[str, PeleaGuardada], id: str) -> None:
+        if id in en_curso:
+            raise HTTPException(409, "hay una pelea en curso: hasta que termine no se puede hacer otra cosa")
+
     def temporada_vista(ahora: datetime) -> dict[str, Any]:
         if cfg.inicio is None:
             return {}
@@ -114,6 +144,11 @@ def crear_app(config: Config | None = None) -> FastAPI:
             "cierre": temporada.fin(cfg.inicio, params=p).isoformat(),
             "aviso_mitad": temporada.toca_aviso_mitad(cfg.inicio, ahora, params=p),
         }
+
+    def identidad(j: Jugador) -> dict[str, Any]:
+        """Lo que todos ven de una organización."""
+        return {"id": j.id, "nombre": j.nombre, "nombre_anterior": j.nombre_anterior,
+                "emblema": a_json(j.emblema), "retrato": j.retrato, "es_ia": j.es_ia}
 
     @app.get("/salud")
     def salud() -> dict:
@@ -129,16 +164,17 @@ def crear_app(config: Config | None = None) -> FastAPI:
     @app.get("/estado")
     def estado(id: str = Depends(jugador_id), ahora: datetime = Depends(ahora_abierto)) -> dict:
         """El jugador al día. Al entrar se sortean los candidatos del día."""
-        with repo.bloquear(id) as lote:
+        with tomar(ahora, id) as (lote, en_curso):
             j = renovar_candidatos(lote[id], ahora, cfg.rng(), params=p)
             lote.guardar(j)
-        return {**vista(j, ahora, p), "temporada": temporada_vista(ahora)}
+            pelea = pvp.vista_pelea(en_curso[id], id) if id in en_curso else None
+        return {**vista(j, ahora, p), "temporada": temporada_vista(ahora), "pelea": pelea}
 
     @app.post("/organizacion")
     def organizacion(datos: Organizacion, id: str = Depends(jugador_id),
                      ahora: datetime = Depends(ahora_abierto)) -> dict:
         nombres, emblemas = ocupados(id)
-        with repo.bloquear(id) as lote:
+        with tomar(ahora, id) as (lote, en_curso):
             j = fundar(lote[id], datos.nombre, datos.emblema.emblema(), ahora,
                        nombres_ocupados=nombres, emblemas_ocupados=emblemas, params=p)
             lote.guardar(j)
@@ -148,7 +184,8 @@ def crear_app(config: Config | None = None) -> FastAPI:
     def cambio(datos: CambioIdentidad, id: str = Depends(jugador_id),
                ahora: datetime = Depends(ahora_abierto)) -> dict:
         nombres, emblemas = ocupados(id)
-        with repo.bloquear(id) as lote:
+        with tomar(ahora, id) as (lote, en_curso):
+            libre(en_curso, id)  # nadie se cambia el nombre en medio de una pelea
             j = cambiar_identidad(
                 lote[id], ahora, nombre=datos.nombre,
                 emblema=datos.emblema.emblema() if datos.emblema else None,
@@ -159,7 +196,8 @@ def crear_app(config: Config | None = None) -> FastAPI:
     @app.post("/acciones/{accion}")
     def accion(accion: str, args: dict[str, Any] | None = None, id: str = Depends(jugador_id),
                ahora: datetime = Depends(ahora_abierto)) -> dict:
-        with repo.bloquear(id) as lote:
+        with tomar(ahora, id) as (lote, en_curso):
+            libre(en_curso, id)
             try:
                 j = ejecutar(lote[id], accion, args or {}, ahora, cfg.rng(), p)
             except AccionDesconocida:
@@ -168,5 +206,109 @@ def crear_app(config: Config | None = None) -> FastAPI:
                 raise HTTPException(422, str(e)) from None
             lote.guardar(j)
         return vista(j, ahora, p)
+
+    # --- Rivales ---------------------------------------------------------
+
+    def ficha(yo: Jugador, otro: Jugador, ahora: datetime) -> dict:
+        return {**identidad(otro), **a_json(ver_rival(yo, otro, ahora, params=p))}
+
+    @app.get("/rivales")
+    def lista_rivales(id: str = Depends(jugador_id),
+                      ahora: datetime = Depends(ahora_abierto)) -> dict:
+        """Los 5 sugeridos de esta hora y quienes te atacaron en las últimas 24 h."""
+        todos = {j.id: j for j in repo.todos()}
+        yo = todos[id]
+        rng = random.Random(f"{id}|{hora_de_sugeridos(ahora).isoformat()}")
+        elegidos = sugeridos(yo, list(todos.values()), ahora, rng, params=p)
+        venganza = sorted({o for o in todos if o != id and es_venganza(yo, todos[o], ahora)})
+        return {
+            "sugeridos": [ficha(yo, todos[o], ahora) for o in elegidos],
+            "venganza": [ficha(yo, todos[o], ahora) for o in venganza],
+        }
+
+    @app.get("/rivales/{rival}")
+    def ver(rival: str, id: str = Depends(jugador_id),
+            ahora: datetime = Depends(ahora_abierto)) -> dict:
+        try:
+            return ficha(repo.leer(id), repo.leer(rival), ahora)
+        except KeyError:
+            raise HTTPException(404, "no existe ese rival") from None
+
+    # --- Pelea -----------------------------------------------------------
+
+    @app.post("/pelea")
+    def empezar(datos: Ataque, id: str = Depends(jugador_id),
+                ahora: datetime = Depends(ahora_abierto)) -> dict:
+        """Ataca a un rival o, con `negocio`, le da un golpe a ese negocio."""
+        if datos.rival == id:
+            raise AccionInvalida("no te podés atacar a vos mismo")
+        with tomar(ahora, id, datos.rival) as (lote, en_curso):
+            libre(en_curso, id)
+            if datos.rival in en_curso:
+                raise HTTPException(409, "el rival está en otra pelea")
+            a, d, pelea = iniciar(lote[id], lote[datos.rival], ahora, enfoque=datos.enfoque,
+                                  negocio=datos.negocio, params=p)
+            if pelea.final is not None:  # golpe a un negocio sin guardia: sale bien solo
+                res = pvp.terminar(lote, a, d, pelea, ahora, cfg.rng(), p)
+                return {"pelea": None, "resultado": a_json(res)}
+            lote.guardar(a)
+            lote.guardar(d)
+            lote.guardar_pelea(id, datos.rival, pelea, ahora)
+            pg = PeleaGuardada(id, datos.rival, pelea, ahora)
+        return {"pelea": pvp.vista_pelea(pg, id), "resultado": None}
+
+    @app.post("/pelea/ronda")
+    def ronda(datos: RondaIn, id: str = Depends(jugador_id),
+              ahora: datetime = Depends(ahora_abierto)) -> dict:
+        with tomar(ahora, id) as (lote, en_curso):
+            pg = en_curso.get(id)
+            if pg is None or pg.atacante != id:
+                raise HTTPException(409, "no estás atacando a nadie")
+            pelea = jugar_ronda(pg.pelea, datos.accion, cfg.rng(), objeto=datos.objeto, params=p)
+            pg = PeleaGuardada(pg.atacante, pg.defensor, pelea, ahora)
+            if pelea.final is None:
+                lote.guardar_pelea(pg.atacante, pg.defensor, pelea, ahora)
+                return {"pelea": pvp.vista_pelea(pg, id), "resultado": None}
+            res = pvp.terminar(lote, lote[pg.atacante], lote[pg.defensor], pelea, ahora,
+                               cfg.rng(), p)
+        return {"pelea": pvp.vista_pelea(pg, id), "resultado": a_json(res)}
+
+    # --- Ranking y cierre ------------------------------------------------
+
+    def momento_ranking() -> datetime:
+        """El ranking se congela al cierre de la temporada."""
+        ahora = cfg.reloj()
+        return min(ahora, temporada.fin(cfg.inicio, params=p)) if cfg.inicio else ahora
+
+    @app.get("/ranking/{tipo}")
+    def ver_ranking(tipo: str, id: str = Depends(jugador_id)) -> dict:
+        ahora = momento_ranking()
+        todos = {j.id: j for j in repo.todos()}
+        filas = ranking.tabla(list(todos.values()), tipo, ahora, params=p)
+        primeros, propia = ranking.vista(filas, id, params=p)
+
+        def fila(f: ranking.Fila) -> dict:
+            return {**a_json(f), **identidad(todos[f.id])}
+
+        return {
+            "filas": [fila(f) for f in primeros],
+            "propia": fila(propia) if propia else None,
+            "podio": [fila(f) for f in ranking.podio(filas, params=p)],
+        }
+
+    @app.get("/cierre")
+    def cierre(id: str = Depends(jugador_id)) -> dict:
+        """La pantalla de cierre: podio de cada ranking y el resumen propio."""
+        ahora = cfg.reloj()
+        if cfg.inicio is None or temporada.estado(cfg.inicio, ahora, params=p) != "cerrada":
+            raise HTTPException(409, "la temporada todavía no cerró")
+        fin = momento_ranking()
+        todos = repo.todos()
+        podios = {
+            t: [{**a_json(f), "nombre": next(j.nombre for j in todos if j.id == f.id)}
+                for f in ranking.podio(ranking.tabla(todos, t, fin, params=p), params=p)]
+            for t in ranking.TIPOS
+        }
+        return {"podios": podios, "resumen": temporada.resumen(repo.leer(id), fin, params=p)}
 
     return app
