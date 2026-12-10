@@ -23,7 +23,7 @@ class Reloj:
 @pytest.fixture
 def mundo():
     reloj = Reloj(INICIO + timedelta(hours=1))
-    app = crear_app(Config(inicio=INICIO, reloj=reloj, params=P))
+    app = crear_app(Config(inicio=INICIO, reloj=reloj, params=P, ia_cada=None))
     return TestClient(app), reloj, app.state.repo
 
 

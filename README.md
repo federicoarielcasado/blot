@@ -129,7 +129,8 @@ El servidor (fase 1, en construcción) usa SQLite para desarrollo y PostgreSQL p
 ```
 pip install -e .[dev,servidor]
 python -m blot.servidor invitar 3      # códigos de invitación
-python -m blot.servidor correr         # API en http://127.0.0.1:8000, documentación en /docs
+python -m blot.servidor poblar 20      # los rivales de la IA
+python -m blot.servidor correr         # API en http://127.0.0.1:8000 (documentación en /docs); la IA juega sola
 ```
 
 ## Principios del código

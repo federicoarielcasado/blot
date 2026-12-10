@@ -73,6 +73,14 @@ peleas = Table(
     Column("ultima", DateTime(timezone=True), nullable=False),  # última ronda o inicio
 )
 
+# Cuándo entra cada rival de la IA la próxima vez.
+agenda_ia = Table(
+    "agenda_ia",
+    metadata,
+    Column("id", String(32), ForeignKey("jugadores.id"), primary_key=True),
+    Column("proxima", DateTime(timezone=True), nullable=False),
+)
+
 invitaciones = Table(
     "invitaciones",
     metadata,
@@ -80,6 +88,11 @@ invitaciones = Table(
     Column("jugador", String(32), ForeignKey("jugadores.id")),
     Column("usada", DateTime(timezone=True)),
 )
+
+
+def _utc(t: datetime) -> datetime:
+    """SQLite devuelve las fechas sin zona: se guardaron en UTC."""
+    return t if t.tzinfo else t.replace(tzinfo=timezone.utc)
 
 
 def hash_token(token: str) -> str:
@@ -125,8 +138,8 @@ class Lote:
         ).first()
         if fila is None:
             return None
-        ultima = fila.ultima if fila.ultima.tzinfo else fila.ultima.replace(tzinfo=timezone.utc)
-        return PeleaGuardada(fila.atacante, fila.defensor, de_json(Pelea, fila.estado), ultima)
+        return PeleaGuardada(fila.atacante, fila.defensor, de_json(Pelea, fila.estado),
+                             _utc(fila.ultima))
 
     def guardar_pelea(self, atacante: str, defensor: str, pelea: Pelea, ahora: datetime) -> None:
         # En UTC: SQLite guarda la hora sin zona y al leerla se toma como UTC.
@@ -222,6 +235,29 @@ class Repositorio:
                                 .values(version=jugadores.c.version + 1, **_columnas(j)))
             except IntegrityError as e:
                 raise AccionInvalida("ese nombre o emblema ya lo tiene otra organización") from e
+
+    def ids(self) -> list[str]:
+        with self.engine.connect() as con:
+            return list(con.execute(select(jugadores.c.id).order_by(jugadores.c.id)).scalars())
+
+    def agendar(self, id: str, proxima: datetime) -> None:
+        proxima = proxima.astimezone(timezone.utc)
+        with self.engine.begin() as con:
+            if con.execute(select(agenda_ia.c.id).where(agenda_ia.c.id == id)).first():
+                con.execute(update(agenda_ia).where(agenda_ia.c.id == id).values(proxima=proxima))
+            else:
+                con.execute(insert(agenda_ia).values(id=id, proxima=proxima))
+
+    def agenda_vencida(self, ahora: datetime) -> list[str]:
+        """Los rivales de la IA a los que ya les toca entrar."""
+        with self.engine.connect() as con:
+            filas = con.execute(select(agenda_ia).order_by(agenda_ia.c.proxima)).all()
+        return [f.id for f in filas if _utc(f.proxima) <= ahora]
+
+    def proxima_de(self, id: str) -> datetime | None:
+        with self.engine.connect() as con:
+            t = con.execute(select(agenda_ia.c.proxima).where(agenda_ia.c.id == id)).scalar()
+        return _utc(t) if t is not None else None
 
     def rival_en_pelea(self, id: str) -> str | None:
         """Con quién está peleando el jugador, sin bloquear: para saber a quién bloquear."""

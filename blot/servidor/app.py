@@ -8,10 +8,12 @@ primer día, como pide el diseño.
 
 from __future__ import annotations
 
+import asyncio
+import logging
 import random
 import secrets
 from collections.abc import Callable, Iterator
-from contextlib import contextmanager
+from contextlib import asynccontextmanager, contextmanager
 from dataclasses import dataclass, field
 from datetime import datetime, timezone
 from typing import Any
@@ -27,10 +29,13 @@ from blot.reglas.estado import AccionInvalida, Emblema, Jugador, nuevo_jugador
 from blot.reglas.organizacion import cambiar_identidad, fundar
 from blot.reglas.parametros import cargar
 from blot.reglas.rivales import hora_de_sugeridos, sugeridos, ver_rival
-from blot.servidor import pvp
+from blot.servidor import ia, pvp
 from blot.servidor.acciones import AccionDesconocida, ArgumentosInvalidos, ejecutar, vista
 from blot.servidor.repositorio import Lote, PeleaGuardada, Repositorio
 from blot.servidor.serializacion import a_json
+
+
+log = logging.getLogger("blot")
 
 
 def _ahora_utc() -> datetime:
@@ -45,6 +50,7 @@ class Config:
     respetar_horario: bool = True           # de 10 a 22; los tests lo apagan
     reloj: Callable[[], datetime] = _ahora_utc
     rng: Callable[[], random.Random] = random.SystemRandom
+    ia_cada: float | None = 60.0            # segundos entre repasos de la agenda de la IA; None la apaga
 
 
 class Ingreso(BaseModel):
@@ -88,7 +94,33 @@ def crear_app(config: Config | None = None) -> FastAPI:
     p = cfg.params
     repo = Repositorio(cfg.url)
     repo.crear_tablas()
-    app = FastAPI(title="Blot")
+
+    def turno_ia() -> int:
+        """Juega las sesiones de la IA que tocan, si el servidor y la temporada están abiertos."""
+        ahora = cfg.reloj()
+        if cfg.respetar_horario and not temporada.servidor_abierto(ahora, params=p):
+            return 0
+        if cfg.inicio is not None and temporada.estado(cfg.inicio, ahora, params=p) != "en_curso":
+            return 0
+        return ia.correr(repo, ahora, cfg.rng(), p)
+
+    async def bucle_ia() -> None:
+        while True:
+            try:
+                await asyncio.to_thread(turno_ia)
+            except Exception:  # un error de una sesión no apaga a la IA entera
+                log.exception("falló un turno de la IA")
+            await asyncio.sleep(cfg.ia_cada)
+
+    @asynccontextmanager
+    async def ciclo(_: FastAPI):
+        tarea = asyncio.create_task(bucle_ia()) if cfg.ia_cada else None
+        yield
+        if tarea is not None:
+            tarea.cancel()
+
+    app = FastAPI(title="Blot", lifespan=ciclo)
+    app.state.turno_ia = turno_ia
     app.state.repo = repo
     app.state.config = cfg
 
