@@ -89,7 +89,7 @@ Los 57 íconos están en [docs/arte/hojas/todos.svg](docs/arte/hojas/todos.svg).
 | Fase | Qué es | Estado |
 |---|---|---|
 | 0 | Módulo de reglas + simulación de temporada | Cerrando |
-| 1 | MVP: servidor FastAPI + PostgreSQL y aplicación web, prueba de 14 días | Pendiente |
+| 1 | MVP: servidor FastAPI + PostgreSQL y aplicación web, prueba de 14 días | En curso |
 | 2–5 | Profundidad económica, clanes, temporada completa, expansiones | Futuro |
 
 ## Estructura
@@ -133,7 +133,7 @@ python -m blot.servidor poblar 20      # los rivales de la IA
 python -m blot.servidor correr         # API en http://127.0.0.1:8000 (documentación en /docs); la IA juega sola
 ```
 
-Con el servidor andando, el juego se abre en http://127.0.0.1:8000: se entra con el código de invitación, que sirve también para entrar desde otro dispositivo. Por ahora está la versión de escritorio con Inicio; las demás pestañas llegan de a una.
+Con el servidor andando, el juego se abre en http://127.0.0.1:8000: se entra con el código de invitación, que sirve también para entrar desde otro dispositivo. Está la versión de escritorio con las 8 pestañas (Inicio, Trabajos, Combate, Negocios, Banda, Mercado, Inventario y Ranking) y la pantalla de cierre de temporada; la de celular viene después.
 
 Para manejarlo desde la PC hay un panel de control local:
 
