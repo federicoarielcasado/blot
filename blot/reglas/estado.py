@@ -13,7 +13,7 @@ trabajos siguen corriendo aunque nadie mire.
 from __future__ import annotations
 
 from dataclasses import dataclass, field
-from datetime import datetime, timedelta
+from datetime import date, datetime, timedelta
 
 from blot.reglas.parametros import cargar
 
@@ -60,9 +60,20 @@ class Negocio:
 
 
 @dataclass(frozen=True)
+class Candidato:
+    """Un secuaz que se ofrece hoy: nombre, apellido y retrato coinciden en género."""
+
+    nombre: str
+    apellido: str
+    retrato: str
+
+
+@dataclass(frozen=True)
 class Secuaz:
     id: int
     herido_hasta: datetime | None = None
+    nombre: str = ""
+    retrato: str = ""
 
     def herido(self, t: datetime) -> bool:
         return self.herido_hasta is not None and self.herido_hasta > t
@@ -175,6 +186,8 @@ class Jugador:
     defensa: tuple[ReglaDefensa, ...] = ()
     marca_hasta: datetime | None = None  # «atacado hace poco», visible para todos
     historial: tuple[RegistroPelea, ...] = ()  # peleas de las últimas 24 h
+    candidatos: tuple[Candidato, ...] = ()  # los secuaces que se ofrecen hoy
+    candidatos_dia: date | None = None  # día local en que se sortearon
 
     def negocio(self, tipo: str) -> Negocio | None:
         """El negocio de ese tipo, o None si no está abierto."""

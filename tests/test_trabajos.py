@@ -333,3 +333,31 @@ def test_reserva_de_energia_frena_la_cola():
     alta = replace(nuevo_jugador(T0), energia=20.0, reserva_energia=99.0)
     alta = encolar(alta, "cobrar_deuda", T0, random.Random(1), params=P)
     assert cola.estado_cabeza(alta, T0, P) == ("reserva", None)
+
+
+def test_candidatos_del_dia_y_contratar_uno():
+    import random
+
+    from blot.reglas.banda import renovar_candidatos
+    from blot.reglas.temporada import fecha_local
+
+    P = cargar()
+    j = renovar_candidatos(jugador(sucio=2000), T0, random.Random(3), params=P)
+    assert len(j.candidatos) == P["secuaces"]["candidatos_por_dia"]
+    assert len({c.retrato for c in j.candidatos}) == len(j.candidatos)
+    for c in j.candidatos:  # el nombre coincide con el género del retrato
+        genero = P["nombres"]["retratos"]["secuaces"][c.retrato]
+        assert c.nombre in P["nombres"]["secuaces"][f"nombres_{genero}"]
+    assert renovar_candidatos(j, T0 + timedelta(hours=1), random.Random(9), params=P) == j  # mismo día
+
+    elegido = j.candidatos[1]
+    j = contratar_secuaz(j, T0, candidato=1, params=P)
+    assert j.secuaces[-1].nombre == f"{elegido.nombre} {elegido.apellido}"
+    assert j.secuaces[-1].retrato == elegido.retrato
+    assert elegido not in j.candidatos and len(j.candidatos) == 2
+
+    manana = T0 + timedelta(days=1)
+    with pytest.raises(AccionInvalida):  # los de ayer ya no están
+        contratar_secuaz(j, manana, candidato=0, params=P)
+    j = renovar_candidatos(j, manana, random.Random(4), params=P)
+    assert j.candidatos_dia == fecha_local(manana, P) and len(j.candidatos) == 3

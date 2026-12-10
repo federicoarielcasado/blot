@@ -14,4 +14,9 @@ RUTA_POR_DEFECTO = Path(__file__).resolve().parents[2] / "datos" / "parametros.t
 def cargar(ruta: str | Path = RUTA_POR_DEFECTO) -> dict[str, Any]:
     """Lee el archivo de parámetros y lo devuelve como diccionario."""
     with open(ruta, "rb") as f:
-        return tomllib.load(f)
+        p = tomllib.load(f)
+    nombres = Path(ruta).with_name("nombres.toml")  # listas para sortear, aparte de los números
+    if nombres.exists():
+        with open(nombres, "rb") as f:
+            p["nombres"] = tomllib.load(f)
+    return p

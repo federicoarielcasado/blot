@@ -1,17 +1,20 @@
-"""Banda: contratar secuaces y elegir qué arma lleva cada uno.
+"""Banda: los candidatos del día, contratar secuaces y elegir qué arma lleva cada uno.
 
-Los candidatos diarios, los retratos y el médico llegan con la pantalla de
-banda; para trabajar y pelear alcanza con esto.
+Cada día local aparecen 3 candidatos con nombre, apellido y retrato. El
+servidor los sortea al entrar el jugador (`renovar_candidatos`, con su rng);
+la simulación contrata secuaces sin nombre, que rinden igual.
 """
 
 from __future__ import annotations
 
+import random
 from dataclasses import replace
 from datetime import datetime
 
 from blot.reglas.economia import pagar
-from blot.reglas.estado import JEFE, TIPOS_NEGOCIO, AccionInvalida, Jugador, Secuaz
+from blot.reglas.estado import JEFE, TIPOS_NEGOCIO, AccionInvalida, Candidato, Jugador, Secuaz
 from blot.reglas.parametros import cargar
+from blot.reglas.temporada import fecha_local
 from blot.reglas.tiempo import avanzar
 
 
@@ -20,14 +23,53 @@ def lugares(j: Jugador, params: dict) -> int:
     return params["cuartel"]["lugares_secuaces"][j.cuartel - 1]
 
 
-def contratar_secuaz(j: Jugador, ahora: datetime, *, params: dict | None = None) -> Jugador:
-    """Suma un secuaz con un pago único en sucio."""
+def sortear_candidato(rng: random.Random, retrato: str, p: dict) -> Candidato:
+    """Nombre y apellido según el género del retrato."""
+    n = p["nombres"]
+    genero = n["retratos"]["secuaces"][retrato]
+    return Candidato(rng.choice(n["secuaces"][f"nombres_{genero}"]),
+                     rng.choice(n["secuaces"]["apellidos"]), retrato)
+
+
+def renovar_candidatos(
+    j: Jugador, ahora: datetime, rng: random.Random, *, params: dict | None = None
+) -> Jugador:
+    """Sortea los candidatos del día si todavía no se sortearon hoy (si no, no cambia nada)."""
+    p = params or cargar()
+    hoy = fecha_local(ahora, p)
+    if j.candidatos_dia == hoy:
+        return j
+    retratos = sorted(p["nombres"]["retratos"]["secuaces"])
+    elegidos = rng.sample(retratos, p["secuaces"]["candidatos_por_dia"])
+    candidatos = tuple(sortear_candidato(rng, r, p) for r in elegidos)
+    return replace(j, candidatos=candidatos, candidatos_dia=hoy)
+
+
+def contratar_secuaz(
+    j: Jugador, ahora: datetime, *, candidato: int | None = None, params: dict | None = None
+) -> Jugador:
+    """Suma un secuaz con un pago único en sucio.
+
+    Con `candidato`, contrata a ese candidato del día (por su posición en la
+    lista) y lo saca de la lista. Sin él, suma un secuaz sin nombre.
+    """
     p = params or cargar()
     j = avanzar(j, ahora, params=p)
     if len(j.secuaces) >= lugares(j, p):
         raise AccionInvalida("no hay lugar en el cuartel")
+    elegido = None
+    if candidato is not None:
+        if j.candidatos_dia != fecha_local(ahora, p):
+            raise AccionInvalida("los candidatos de hoy todavía no llegaron")
+        if not 0 <= candidato < len(j.candidatos):
+            raise AccionInvalida("ese candidato no está disponible")
+        elegido = j.candidatos[candidato]
     j = pagar(j, p["secuaces"]["costo_contratacion"], "sucio", 0)
     nuevo = Secuaz(id=max((s.id for s in j.secuaces), default=0) + 1)
+    if elegido is not None:
+        nuevo = replace(nuevo, nombre=f"{elegido.nombre} {elegido.apellido}", retrato=elegido.retrato)
+        restantes = j.candidatos[:candidato] + j.candidatos[candidato + 1:]
+        j = replace(j, candidatos=restantes)
     j = replace(j, secuaces=j.secuaces + (nuevo,))
     return avanzar(j, ahora, params=p)  # puede destrabar un trabajo de la cola
 

@@ -1,0 +1,34 @@
+# Blot — nombres para secuaces, organizaciones de la IA y retratos.
+# No son números del juego: son listas para sortear. Se pueden ampliar sin tocar el código.
+
+[retratos]
+# archivo → género, para que el nombre sorteado coincida con la cara
+secuaces = { secuaz_01 = "h", secuaz_02 = "m", secuaz_03 = "h", secuaz_04 = "m", secuaz_05 = "h", secuaz_06 = "m", secuaz_07 = "h", secuaz_08 = "h", secuaz_09 = "m" }
+lideres = { lider_01 = "h", lider_02 = "m", lider_03 = "h", lider_04 = "h", lider_05 = "m", lider_06 = "h", lider_07 = "h", lider_08 = "m", lider_09 = "h" }
+
+[secuaces]
+nombres_h = [
+    "Walter", "Rubén", "Claudio", "Darío", "Hugo", "Néstor", "Osvaldo", "Ramón", "Sergio", "Ezequiel",
+    "Matías", "Cristian", "Gustavo", "Julio", "Leandro", "Marcelo", "Nicolás", "Pablo", "Raúl", "Tomás",
+    "Víctor", "Alberto", "Carlos", "Diego", "Fabián", "Germán", "Ignacio", "Jorge", "Luciano", "Mario",
+]
+nombres_m = [
+    "Graciela", "Silvia", "Mónica", "Carla", "Daniela", "Estela", "Florencia", "Gabriela", "Inés", "Julieta",
+    "Karina", "Lorena", "Marta", "Natalia", "Olga", "Patricia", "Romina", "Sandra", "Teresa", "Valeria",
+    "Analía", "Beatriz", "Celeste", "Delia", "Elena", "Fernanda", "Gisela", "Laura", "Mirta", "Noemí",
+]
+apellidos = [
+    "Acosta", "Benítez", "Cabrera", "Domínguez", "Escobar", "Ferreyra", "Giménez", "Herrera", "Ibarra", "Juárez",
+    "Ledesma", "Molina", "Núñez", "Ojeda", "Paz", "Quiroga", "Ríos", "Sosa", "Toledo", "Vera",
+    "Aguirre", "Barrios", "Coronel", "Díaz", "Figueroa", "Godoy", "Luna", "Maidana", "Ortiz", "Peralta",
+    "Romero", "Suárez", "Villalba", "Zárate", "Arce", "Bustos", "Correa", "Gauna", "Medina", "Rojas",
+]
+
+[organizaciones]
+# Para la IA. Nunca «Familia».
+nombres = [
+    "Los Medina", "Los del Dique", "Los Ferreyra", "Los de la Dársena", "Los Quiroga", "Los del Galpón 9",
+    "Los Benítez", "Los de la Boya", "Los Sosa", "Los del Muelle Sur", "Los Ledesma", "Los de la Grúa",
+    "Los Maidana", "Los del Astillero", "Los Godoy", "Los de la Aduana Vieja", "Los Zárate", "Los del Riachuelo",
+    "Los Peralta", "Los del Frigorífico", "Los Ojeda", "Los de la Escollera", "Los Barrios", "Los del Faro",
+]
