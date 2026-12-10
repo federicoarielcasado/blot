@@ -9,6 +9,8 @@ horario_servidor = [10, 22]        # hora de apertura y cierre (la producción s
 cierre = "22:00"                    # día 14
 zona_horaria = -3                   # provisorio: horas respecto de UTC (Argentina); define el día y el horario
 aviso_dia = 7                       # aviso de mitad de temporada con la posición y un resumen
+margen_reloj_s = 30                 # provisorio: un estado guardado hasta 30 s «en el futuro» se toma tal cual
+                                    # (un pedido que esperó su turno mientras otro, más nuevo, ya lo guardó)
 
 [jugador]
 poder_base = 10

@@ -315,6 +315,7 @@ class Repositorio:
     def agendar(self, id: str, proxima: datetime) -> None:
         proxima = proxima.astimezone(timezone.utc)
         with self.engine.begin() as con:
+            self._escribir(con)
             if con.execute(select(agenda_ia.c.id).where(agenda_ia.c.id == id)).first():
                 con.execute(update(agenda_ia).where(agenda_ia.c.id == id).values(proxima=proxima))
             else:

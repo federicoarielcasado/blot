@@ -34,6 +34,11 @@ def avanzar(j: Jugador, ahora: datetime, *, params: dict | None = None) -> Jugad
     """
     p = params or cargar()
     if ahora < j.actualizado:
+        # Unos segundos de diferencia son normales en el servidor: el pedido tomó la hora
+        # al llegar y otro, más nuevo, guardó al jugador mientras este esperaba su turno.
+        # Más que eso es un error (una zona horaria mal puesta, por ejemplo).
+        if (j.actualizado - ahora).total_seconds() <= p["temporada"]["margen_reloj_s"]:
+            return j
         raise ValueError("no se puede avanzar hacia atrás en el tiempo")
     for _ in range(_MAX_EVENTOS):
         t = proximo_evento(j, p)
