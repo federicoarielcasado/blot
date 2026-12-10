@@ -55,7 +55,8 @@ def validar_emblema(e: Emblema, ocupados: set[Emblema], p: dict) -> Emblema:
         minimo, maximo = o["largo_iniciales"]
         if not (minimo <= len(iniciales) <= maximo and iniciales.isalpha() and iniciales.isascii()):
             raise AccionInvalida(f"las iniciales son de {minimo} o {maximo} letras")
-        if iniciales in o["iniciales_prohibidas"]:
+        if (iniciales in o["iniciales_prohibidas"]
+                or any(g in iniciales for g in o["iniciales_prohibidas_dentro"])):
             raise AccionInvalida("esas iniciales no se pueden usar")
         e = replace(e, iniciales=iniciales)
     if e in ocupados:

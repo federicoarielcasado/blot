@@ -352,7 +352,14 @@ colores = ["hueso", "verde_agua", "ocre", "ladrillo", "magenta", "musgo", "acero
 estilos = ["lleno", "contorno"]
 largo_nombre = [3, 24]              # provisorio: letras del nombre de la organización
 largo_iniciales = [2, 3]
-iniciales_prohibidas = ["SS", "KKK"]  # provisorio: el filtro se completa antes de la prueba
+# Filtro de iniciales (provisorio: se amplía si aparecen casos en la prueba).
+# Exactas: odio, insultos rioplatenses en sigla, groserías en inglés.
+iniciales_prohibidas = [
+    "SA", "SS", "KKK", "AAA", "HH", "ETA",
+    "HDP", "CTM", "CSM", "LPM", "LPQ", "PTO", "PQP", "PJA",
+    "FCK", "FUK", "FUC", "ASS", "CUM", "SEX", "XXX", "TIT", "KYS", "WTF", "NIG", "FAG",
+]
+iniciales_prohibidas_dentro = ["SS", "HH", "KKK"]  # tampoco pueden aparecer dentro de otras (XSS, HHA)
 cambios_gratis = 1                  # cambios de nombre o emblema por temporada
 retratos_jugador = ["jugador_01", "jugador_02", "jugador_03", "jugador_04", "jugador_05", "jugador_06", "jugador_07", "jugador_08", "jugador_09"]  # el jefe elige su cara al fundar (archivos de ilus/retratos_jugador)
 

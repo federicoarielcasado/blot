@@ -50,6 +50,17 @@ def test_iniciales_en_mayusculas():
     assert j.emblema.iniciales == "LP"
 
 
+@pytest.mark.parametrize("iniciales", ["hdp", "SS", "xss", "KKK", "aaa"])
+def test_el_filtro_de_iniciales(iniciales):
+    with pytest.raises(AccionInvalida, match="no se pueden usar"):
+        fundar(nuevo(), "Los Paz", Emblema("rombo", "lila", "lleno", iniciales=iniciales), T0, params=P)
+
+
+def test_iniciales_comunes_pasan_el_filtro():
+    for iniciales in ("LM", "LDD", "JPS", "AB"):
+        fundar(nuevo(), "Los Paz", Emblema("rombo", "lila", "lleno", iniciales=iniciales), T0, params=P)
+
+
 def test_un_cambio_gratis_y_el_nombre_anterior_a_la_vista():
     j = fundar(nuevo(), "Los Paz", ANCLA, T0, params=P)
     j = cambiar_identidad(j, T0, nombre="Los de la Boya", nombres_ocupados={"Los Paz"}, params=P)
