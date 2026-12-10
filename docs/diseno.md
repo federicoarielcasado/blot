@@ -120,7 +120,7 @@ La cadena del puerto tiene tres negocios y el cuartel. Las cajas pasan solas del
 | 4 | 13 | 10 | $10.000 | $6.000 limpios + 20 de energía |
 | 5 | 19 | 14 | $16.000 | $12.000 limpios + 25 de energía |
 
-- Cada caja se vende a $40; el lavadero cobra una comisión del 8% y admite hasta 24 h de carga. Su capacidad crece más en los niveles 3 a 5: la meta es que un casual que juega bien termine la temporada con menos de 15 mil sucios. En los últimos días el objetivo es lavar todo lo posible, porque el limpio vale el doble en el ranking.
+- Cada caja se vende a $40; el lavadero cobra una comisión del 8% y admite hasta 24 h de carga. La meta es que un casual que juega bien termine la temporada con menos de 15 mil sucios; con la capacidad actual termina con unos 2 mil, así que no hizo falta subirla en los niveles 3 a 5 (subirla favorecía al intensivo). En los últimos días el objetivo es lavar todo lo posible, porque el limpio vale el doble en el ranking.
 - El cuartel tiene 3 niveles y define el tamaño de la banda y la cola de trabajos: el nivel 1 da 2 lugares para secuaces y 3 en la cola; el nivel 2, 3 secuaces y 4 en la cola; el nivel 3, 4 secuaces y 5 en la cola.
 - **Guardia**: un lugar por negocio, cuesta $200 sucios por día y lleva un arma. Defiende siempre el negocio, solo. Si un golpe le sale bien al atacante, queda herido. Un negocio sin guardia pierde el golpe automáticamente. Objetivo de calibración: un guardia solo gana alrededor del 40% contra una banda del mismo nivel, y con la banda en casa, alrededor del 60%.
 - El personal no combatiente (químicos, choferes) y los vehículos de logística quedan para la fase 2.
@@ -401,7 +401,7 @@ Todos los números son placeholders.
 | Venganza | Quien te atacó en las últimas 24 h se puede atacar aunque esté fuera de rango, con un plus de respeto |
 | Rango de ataque | ±3 niveles o ±30% del nivel, lo que sea mayor. Hacia arriba da más respeto; hacia abajo, menos |
 | Lo que se roba | Si gana el atacante, 5% del efectivo sucio en mano del defensor; si pierde, el atacante pierde 10% del suyo. El limpio está a salvo |
-| Golpes a negocios | 50% de la caja expuesta (lo que supera lo bajo llave); en el lavadero, del sucio cargado que espera lavarse, nunca de lo ya lavado; sin tope diario, lo limita la energía; cuesta 10 de energía; el guardia defiende siempre y, sin guardia, el golpe sale bien; el negocio no se daña en el MVP |
+| Golpes a negocios | 50% de la caja expuesta (lo que supera lo bajo llave); en el lavadero, del sucio cargado que espera lavarse, nunca de lo ya lavado; el depósito no se golpea, porque guarda mercadería y no plata; sin tope diario, lo limita la energía; cuesta 10 de energía; el guardia defiende siempre y, sin guardia, el golpe sale bien; el negocio no se daña en el MVP |
 | Ataques repetidos | Al mismo defensor en 24 h: 5%, 3%, 1,5% y después nada |
 | Marca de atacado | 3 h al perder, visible para todos; quien ataca o da un golpe en ese tiempo se lleva la mitad del botín |
 | Tope del defensor | Pierde plata en hasta 3 peleas o golpes por día; después solo da respeto |
@@ -540,7 +540,7 @@ Entre wipes sobreviven los logros, los cosméticos y el historial de campeones. 
 ### IA de relleno
 
 - Las organizaciones de la IA siguen las mismas reglas que un jugador: cobran, atacan, mejoran.
-- Suben más lento que los jugadores, para dejarles margen. En el MVP, un multiplicador de ingresos (\~0,85, se calibra) las deja cerca del 75% del ritmo de un casual.
+- Suben más lento que los jugadores, para dejarles margen. En el MVP, un multiplicador de ingresos de 0,80 las deja en el 74% del ritmo de un casual.
 - Se ajustan solas: aparecen donde faltan jugadores en un rango de poder y se retiran a medida que entra gente.
 - Tienen perfiles de comportamiento: agresiva, económica, defensiva.
 - Aparecen en los rankings mientras hay pocos jugadores, para que nadie sienta que juega solo.
@@ -690,7 +690,7 @@ Decisiones tomadas con los resultados de la primera simulación. Los números si
 - **PvP**: robo de 5%, 3% y 1,5% del sucio en mano; perder un ataque cuesta 10% del sucio propio (la asimetría frena los ataques a ciegas); la marca y el tope del defensor valen también para los golpes; bajo llave las primeras 16 h de producción.
 - **Moral**: no existe en el MVP; sale de la fórmula y vuelve en la fase 2.
 - **Valores provisorios**: los que propuso la simulación (marcados `# provisorio` en `datos/parametros.toml`) se aceptan como punto de partida.
-- **A recalibrar en la próxima corrida**: poder del guardia (40% solo, 60% con la banda), capacidad del lavadero en los niveles 3 a 5 (menos de 15 mil sucios al final), botín de nivel 3 (+25% por energía), freno de la IA (75%), cola de 3 a 5 lugares con el cuartel y patrimonio con cuartel y equipo.
+- **Segunda corrida (calibrada)**: el casual llega al 94% del intensivo sin PvP y al 86% con PvP; el que entra una vez por día, al 85% y al 73%. La IA queda en el 74% del casual con un multiplicador de 0,80. El guardia (multiplicador 5,8, refuerzo de la banda 0,2) gana 39% solo y 61% con la banda contra una banda de su nivel. El lavadero no cambió: el casual termina con unos 2 mil sucios. Con el guardia calibrado, las peleas bajan a unas 130 por temporada; se mira en la prueba si alcanza.
 
 ## Temas abiertos y próximos pasos
 
