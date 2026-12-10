@@ -70,6 +70,7 @@ def vista_pelea(pg: PeleaGuardada, quien: str) -> dict:
         "negocio": pelea.negocio,
         "propio": {"salud": propio.salud, "objetos": propio.objetos, "usados": propio.usados},
         "rival": {"salud": rival.salud},
-        "rondas": a_json(pelea.rondas),
+        # Sin la probabilidad de cada ronda: con ella se deduciría el poder exacto del rival.
+        "rondas": [{k: v for k, v in r.items() if k != "probabilidad"} for r in a_json(pelea.rondas)],
         "final": pelea.final,
     }

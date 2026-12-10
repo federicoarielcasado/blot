@@ -361,3 +361,19 @@ def test_candidatos_del_dia_y_contratar_uno():
         contratar_secuaz(j, manana, candidato=0, params=P)
     j = renovar_candidatos(j, manana, random.Random(4), params=P)
     assert j.candidatos_dia == fecha_local(manana, P) and len(j.candidatos) == 3
+
+
+def test_ficha_del_trabajo_con_la_maestria():
+    from dataclasses import replace as _replace
+    from blot.reglas.trabajos import ficha
+    j = nuevo_jugador(T0, params=P)
+    f = ficha(j, "robar_muelle", T0, params=P)
+    t = P["trabajos"]
+    assert f["minutos"] == t["duracion_minutos"][0] and f["botin"] == t["botin_por_nivel"][0]
+    assert f["exito"] == t["exito_por_nivel"][0] and f["motivo"] is None and f["escalon"] == 0
+    assert f["siguiente_escalon"] == P["maestria"]["bronce"][0]
+    oro = _replace(j, maestria={"robar_muelle": P["maestria"]["oro"][0]})
+    g = ficha(oro, "robar_muelle", T0, params=P)
+    assert g["escalon"] == 3 and g["siguiente_escalon"] is None
+    assert g["minutos"][1] < f["minutos"][1] and g["botin"][1] > f["botin"][1] and g["exito"] > f["exito"]
+    assert ficha(j, "asaltar_camion", T0, params=P)["motivo"].startswith("se desbloquea")

@@ -103,6 +103,24 @@ class RondaIn(BaseModel):
     objeto: str | None = None  # venda o adrenalina al atacar; bomba de humo al escapar
 
 
+class Archivos(StaticFiles):
+    """Archivos estáticos con su política de caché.
+
+    La app va con «no-cache»: el navegador pregunta en cada carga si cambió (y
+    si no cambió no la vuelve a bajar), así nadie se queda con una versión vieja
+    después de una actualización. El arte casi no cambia y se guarda un día.
+    """
+
+    def __init__(self, *args, cache: str, **kwargs):
+        super().__init__(*args, **kwargs)
+        self.cache = cache
+
+    def file_response(self, *args, **kwargs):
+        respuesta = super().file_response(*args, **kwargs)
+        respuesta.headers["Cache-Control"] = self.cache
+        return respuesta
+
+
 RAIZ = Path(__file__).resolve().parents[2]
 WEB = Path(__file__).resolve().parents[1] / "web"
 ARTE = RAIZ / "docs" / "arte"
@@ -482,6 +500,6 @@ def crear_app(config: Config | None = None) -> FastAPI:
         return {k: v for k, v in p.items() if k not in ("ia", "nombres")}
 
     # La aplicación web y el arte: van al final, así las rutas de la API tienen prioridad.
-    app.mount("/arte", StaticFiles(directory=ARTE), name="arte")
-    app.mount("/", StaticFiles(directory=WEB, html=True), name="web")
+    app.mount("/arte", Archivos(directory=ARTE, cache="public, max-age=86400"), name="arte")
+    app.mount("/", Archivos(directory=WEB, html=True, cache="no-cache"), name="web")
     return app

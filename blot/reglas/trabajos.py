@@ -10,6 +10,7 @@ Todo el azar de un trabajo se tira al encolar (ver `estado.Dados`), así que el
 
 from __future__ import annotations
 
+import math
 import random
 from dataclasses import dataclass, replace
 from datetime import datetime
@@ -17,6 +18,7 @@ from datetime import datetime
 from blot.reglas import cola, progresion
 from blot.reglas.estado import AccionInvalida, Dados, ImprevistoPlan, Jugador, Trabajo
 from blot.reglas.parametros import cargar
+from blot.reglas.produccion import multiplicador_ingresos
 from blot.reglas.tiempo import avanzar
 
 
@@ -72,6 +74,51 @@ def disponibles(j: Jugador, ahora: datetime, *, params: dict | None = None) -> l
     """Trabajos que se pueden encolar ahora (sin contar el lugar en la cola)."""
     p = params or cargar()
     return [n for n in p["trabajos"]["catalogo"] if motivo_no_disponible(j, n, ahora, p) is None]
+
+
+def ficha(j: Jugador, nombre: str, ahora: datetime, *, params: dict | None = None) -> dict:
+    """Lo que el jugador ve de un trabajo antes de encolarlo, con su maestría ya aplicada.
+
+    Rangos y chances, nunca los dados: los mismos cálculos que `cola.arrancar` y `cola.terminar`.
+    """
+    p = params or cargar()
+    d = cola.datos(nombre, p)
+    i = cola.indice(nombre, p)
+    t = p["trabajos"]
+    escalon = cola.escalon(j, nombre, p)
+    m = p["maestria"]
+    lo, hi = t["duracion_minutos"][i]
+    if escalon >= 1:
+        lo, hi = lo * (1 + m["duracion_bronce"]), hi * (1 + m["duracion_bronce"])
+    botin_lo, botin_hi = t["botin_por_nivel"][i]
+    multiplicador = (1 + (m["botin_plata"] if escalon >= 2 else 0)) * multiplicador_ingresos(j, p)
+    exito = t["exito_por_nivel"][i] + (m["exito_oro"] if escalon >= 3 else 0)
+    veces = j.maestria.get(nombre, 0)
+    siguiente = next((m[e][i] for e in ("bronce", "plata", "oro") if veces < m[e][i]), None)
+    return {
+        "nombre": nombre,
+        "nivel": d["nivel"],
+        "energia": cola.costo_energia(nombre, p),
+        "miembros": cola.miembros_necesarios(nombre, p),
+        "minutos": [round(lo), round(hi)],
+        "botin": [math.floor(botin_lo * multiplicador), math.floor(botin_hi * multiplicador)],
+        "exito": round(min(1.0, exito), 4),
+        "respeto": p["respeto"]["trabajo"][i],
+        "imprevistos": t["imprevistos_por_nivel"][i],
+        "objetos": cola.tabla_objetos(nombre, p),
+        "contextual": bool(d.get("contextual")),
+        "espera_horas": d.get("espera_horas"),
+        "requiere": d.get("requiere"),
+        "escalon": escalon,
+        "veces": veces,
+        "siguiente_escalon": siguiente,  # veces que hacen falta para el próximo, o None si ya es oro
+        "motivo": motivo_no_disponible(j, nombre, ahora, p),
+    }
+
+
+def fichas(j: Jugador, ahora: datetime, *, params: dict | None = None) -> list[dict]:
+    p = params or cargar()
+    return [ficha(j, n, ahora, params=p) for n in p["trabajos"]["catalogo"]]
 
 
 def encolar(

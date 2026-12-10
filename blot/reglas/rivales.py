@@ -13,6 +13,7 @@ from dataclasses import dataclass
 from datetime import datetime
 
 from blot.reglas.combate import (
+    NEGOCIOS_CON_PLATA,
     en_rango,
     es_novato,
     es_venganza,
@@ -22,7 +23,7 @@ from blot.reglas.combate import (
     poder_guardia,
     probabilidad_victoria,
 )
-from blot.reglas.estado import TIPOS_NEGOCIO, Jugador
+from blot.reglas.estado import Jugador
 from blot.reglas.parametros import cargar
 from blot.reglas.tiempo import avanzar
 
@@ -90,7 +91,7 @@ def ver_rival(
     defensor = avanzar(defensor, ahora, params=p)
     prob, _ = probabilidad_estimada(atacante, defensor, ahora, None, p)
     golpes, guardias = {}, {}
-    for tipo in TIPOS_NEGOCIO:
+    for tipo in NEGOCIOS_CON_PLATA:
         if defensor.negocio(tipo) is None:
             continue
         golpes[tipo] = rango_probabilidad(probabilidad_estimada(atacante, defensor, ahora, tipo, p)[0], p)

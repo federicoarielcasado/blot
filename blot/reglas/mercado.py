@@ -43,7 +43,7 @@ def mejora_de_arma(arma: str, p: dict) -> str | None:
     )
 
 
-def _moneda_venta(articulo: str, p: dict) -> str:
+def moneda_venta(articulo: str, p: dict) -> str:
     """Se cobra en la plata del puesto donde se compra."""
     if articulo in p["armas"]["catalogo"]:
         return p["mercado"]["armero"]["moneda"]
@@ -119,7 +119,7 @@ def vender(
     if cantidad < 1 or libres < cantidad:
         raise AccionInvalida(f"no tenés {cantidad} {articulo} sin usar")
     monto = reventa(articulo, p) * cantidad
-    moneda = _moneda_venta(articulo, p)
+    moneda = moneda_venta(articulo, p)
     j = _sumar(j, articulo, -cantidad)
     return replace(j, **{moneda: getattr(j, moneda) + monto})
 

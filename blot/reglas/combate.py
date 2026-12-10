@@ -39,6 +39,7 @@ ACCIONES = ("venda", "adrenalina", "bomba_humo", "resguardar_caja", "llamar_band
 OBJETOS_PELEA = ("venda", "adrenalina", "bomba_humo")
 CONSUMIBLES = ("venda", "adrenalina", "bomba_humo", "sobre", "ganzua")  # los que se pueden robar
 DIA = timedelta(days=1)
+NEGOCIOS_CON_PLATA = ("punto_de_venta", "lavadero")  # los únicos que se pueden golpear
 
 
 def probabilidad_victoria(ataque: float, defensa: float, *, params: dict | None = None) -> float:
@@ -139,6 +140,8 @@ def motivo_no_puede_atacar(
         return "el rival está fuera de rango"
     if negocio is not None and defensor.negocio(negocio) is None:
         return f"el rival no tiene {negocio}"
+    if negocio is not None and negocio not in NEGOCIOS_CON_PLATA:
+        return "el depósito guarda mercadería, no plata: no hay nada que llevarse"
     return None
 
 

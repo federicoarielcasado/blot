@@ -3,6 +3,8 @@ from datetime import timedelta
 
 import pytest
 
+from blot.reglas.estado import Negocio
+
 from test_servidor import INICIO, P, entrar, mundo  # noqa: F401  (fixture)
 
 
@@ -41,6 +43,7 @@ def test_pelea_por_rondas_bloquea_a_los_dos_hasta_terminar(dos):
             break
     resultado = r.json()["resultado"]
     assert resultado["final"] in ("gana_atacante", "gana_defensor")
+    assert all("probabilidad" not in ronda for ronda in r.json()["pelea"]["rondas"])  # solo el rango
     assert cliente.post("/acciones/cobrar", headers=b).status_code == 200
     assert sum(repo.leer(id_a).peleas.values()) == 1
     assert cliente.post("/pelea/ronda", json={"accion": "atacar"}, headers=a).status_code == 409
@@ -65,9 +68,12 @@ def test_un_rival_en_pelea_no_se_puede_atacar(dos):
 
 
 def test_golpe_sin_guardia_sale_bien_en_el_acto(dos):
-    cliente, _, _, (a, id_a), (b, id_b) = dos
-    r = cliente.post("/pelea", json={"rival": id_b, "negocio": "deposito"}, headers=a)
+    cliente, _, repo, (a, id_a), (b, id_b) = dos
+    sin_proteccion(repo, id_b, punto_de_venta=Negocio(caja=5000))
+    r = cliente.post("/pelea", json={"rival": id_b, "negocio": "punto_de_venta"}, headers=a)
     assert r.json()["resultado"]["final"] == "gana_atacante" and r.json()["pelea"] is None
+    r = cliente.post("/pelea", json={"rival": id_b, "negocio": "deposito"}, headers=a)
+    assert r.status_code == 400 and "mercadería" in r.json()["detail"]
 
 
 def test_novatos_protegidos_y_errores_de_reglas(mundo):  # noqa: F811

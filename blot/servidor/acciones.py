@@ -9,10 +9,11 @@ un pedido mal armado no se confunde con un error de las reglas.
 from __future__ import annotations
 
 import inspect
+import math
 import random
 from datetime import datetime
 
-from blot.reglas import banda, cola, economia, mercado, trabajos
+from blot.reglas import banda, catalogo, cola, combate, economia, mercado, produccion, trabajos
 from blot.reglas.combate import programar_defensa
 from blot.reglas.estado import AccionInvalida, Jugador, ReglaDefensa
 from blot.reglas.progresion import energia_maxima, respeto_acumulado
@@ -149,6 +150,40 @@ def ejecutar(j: Jugador, accion: str, args: dict, ahora: datetime, rng: random.R
     return fn(j, ahora, rng, p, **args)
 
 
+def _negocios(j: Jugador, p: dict) -> dict:
+    """Ritmo de cada negocio y cuánto de lo guardado un golpe podría llevarse."""
+    ritmo = {"deposito": produccion.produccion_deposito, "punto_de_venta": produccion.ventas_punto,
+             "lavadero": lambda n, p: produccion.capacidad_lavadero(n, p) / produccion.HORAS_DIA}
+    info = {}
+    for tipo, f in ritmo.items():
+        n = getattr(j, tipo)
+        if n is None:
+            continue
+        info[tipo] = {"por_hora": round(f(n.nivel, p), 2),
+                      "por_hora_siguiente": round(f(n.nivel + 1, p), 2) if n.nivel < economia.nivel_maximo_negocio(p) else None,
+                      "bajo_llave": math.floor(combate.bajo_llave(tipo, n, p)),
+                      "expuesto": math.floor(combate.expuesto(tipo, n, p))}
+    return info
+
+
+def _inventario(j: Jugador, p: dict) -> dict:
+    """Por artículo: cuántos están libres, cuánto paga el Mercado y a qué se mejora."""
+    info = {}
+    for articulo, cantidad in j.inventario.items():
+        if cantidad <= 0:
+            continue
+        mejora = mercado.mejora_de_arma(articulo, p)
+        vende = catalogo.se_vende(articulo, p)
+        info[articulo] = {
+            "libres": cantidad - banda.armas_en_uso(j, articulo),
+            "reventa": catalogo.reventa(articulo, p) if vende else None,
+            "moneda_venta": mercado.moneda_venta(articulo, p) if vende else None,
+            "mejora": mejora,
+            "precio_mejora": p["armas"]["catalogo"][mejora]["precio"] if mejora else None,
+        }
+    return info
+
+
 def vista(j: Jugador, ahora: datetime, p: dict) -> dict:
     """Lo que el jugador ve de sí mismo: su estado y algunos datos calculados.
 
@@ -170,5 +205,11 @@ def vista(j: Jugador, ahora: datetime, p: dict) -> dict:
         "lugares_cola": cola.lugares_cola(j, p),
         "lugares_secuaces": banda.lugares(j, p),
         "trabajos_disponibles": trabajos.disponibles(j, ahora, params=p),
+        "trabajos_info": trabajos.fichas(j, ahora, params=p),
+        "negocios_info": _negocios(j, p),
+        "inventario_info": _inventario(j, p),
+        "medico": {"salud": mercado.precio_salud(j, max(0.0, p["salud"]["maximo"] - j.salud), p),
+                   "secuaz": mercado.precio_secuaz(j, p)},
+        "carga_lavadero": economia.carga_disponible(j, params=p) if j.lavadero else 0,
         "imprevistos": a_json(trabajos.imprevistos_visibles(j, ahora, params=p)),
     }

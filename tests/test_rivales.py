@@ -41,11 +41,12 @@ def test_ficha_del_rival_muestra_lo_visible():
     a = jugador("a")
     d = jugador("d", secuaces=(Secuaz(1), Secuaz(2)), marca_hasta=T0 + H,
                 punto_de_venta=Negocio(guardia_hasta=T0 + 24 * H))
+    d = replace(d, lavadero=Negocio())
     v = ver_rival(a, d, T0, params=P)
     assert (v.nivel, v.banda, v.marcado, v.salud) == (6, 3, True, "intacto")
     assert v.probabilidad[1] - v.probabilidad[0] == P["pvp"]["ancho_probabilidad"]
-    assert v.con_guardia == {"deposito": False, "punto_de_venta": True}
-    assert v.golpes["deposito"] == rango_probabilidad(1.0, P)  # sin guardia sale bien
+    assert v.con_guardia == {"punto_de_venta": True, "lavadero": False}  # el depósito no guarda plata
+    assert v.golpes["lavadero"] == rango_probabilidad(1.0, P)  # sin guardia sale bien
     assert v.motivo is None
 
 

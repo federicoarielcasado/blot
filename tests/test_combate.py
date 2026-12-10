@@ -389,3 +389,9 @@ def test_las_peleas_se_cuentan_en_la_temporada():
     a, d, pelea = iniciar(jugador("a"), con_caja("d"), T0, negocio="punto_de_venta")
     a, d, _ = cerrar(a, d, pelea, T0, random.Random(0))
     assert a.peleas == {"gano": 1} and d.peleas == {"perdio": 1}
+
+
+def test_el_deposito_no_se_golpea():
+    from blot.reglas.combate import motivo_no_puede_atacar
+    a, d = jugador("a"), jugador("d")
+    assert "mercadería" in motivo_no_puede_atacar(a, d, T0, "deposito", P)

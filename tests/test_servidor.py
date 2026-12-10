@@ -120,7 +120,7 @@ def test_sirve_la_aplicacion_el_arte_y_el_catalogo(mundo):
     cliente, _, _ = mundo
     r = cliente.get("/")
     assert r.status_code == 200 and '<script type="module" src="js/app.js">' in r.text
-    assert cliente.get("/js/app.js").status_code == 200
+    assert cliente.get("/js/app.js").headers["cache-control"] == "no-cache"  # nunca una versión vieja
     assert cliente.get("/arte/ilus/trabajos/robar_muelle.webp").status_code == 200
     catalogo = cliente.get("/catalogo").json()
     assert catalogo["trabajos"]["catalogo"]["robar_muelle"]["nivel"] == 1
