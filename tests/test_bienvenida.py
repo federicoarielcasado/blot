@@ -89,3 +89,12 @@ def test_al_terminar_se_va_la_practica_y_saltar_corta_todo():
     assert b.saltar(nuevo()).bienvenida is None
     with pytest.raises(AccionInvalida, match="terminó"):
         b.siguiente(b.saltar(nuevo()), params=P)
+
+
+def test_el_primer_trabajo_guiado_siempre_sale_bien():
+    j = replace(nuevo(), nombre="Los Medina", bienvenida="primer_trabajo")
+    j = b.primer_trabajo(j, T0, random.Random(1), params=P)
+    tr = j.trabajos[0]
+    j = replace(j, trabajos=(replace(tr, dados=replace(tr.dados, exito=0.999)),))  # un dado de fracaso
+    j = avanzar(j, T0 + timedelta(minutes=2), params=P)
+    assert j.maestria["robar_muelle"] == 1 and j.sucio > nuevo().sucio

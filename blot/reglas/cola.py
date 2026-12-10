@@ -262,7 +262,7 @@ def terminar(j: Jugador, tr: Trabajo, t: datetime, p: dict, *, cancelado: bool =
         chance += p["maestria"]["exito_oro"]
     respeto = p["respeto"]["trabajo"][i]
 
-    if tr.dados.exito >= chance:
+    if tr.dados.exito >= chance and not tr.acelerado:  # el de la bienvenida siempre sale bien
         return progresion.sumar_respeto(j, respeto * p["respeto"]["fracaso"], p)
 
     lo, hi = p["trabajos"]["botin_por_nivel"][i]
