@@ -130,6 +130,7 @@ def montar(app: FastAPI, repo: Repositorio, cfg: Any, monitor: Monitor,
                 "trabajos": len(j.trabajos), "peleas": dict(j.peleas),
                 "visto": visto.isoformat() if visto else None,
                 "plataforma": monitor.plataformas.get(j.id),
+                "bienvenida": j.bienvenida,
             })
         return sorted(filas, key=lambda f: -f["patrimonio"])
 
@@ -183,6 +184,7 @@ def montar(app: FastAPI, repo: Repositorio, cfg: Any, monitor: Monitor,
             "candidatos": a_json(j.candidatos),
             "visto": iso(monitor.vistos.get(j.id)),
             "plataforma": monitor.plataformas.get(j.id),
+            "bienvenida": j.bienvenida,
             "eventos": repo.eventos(jugador=id, limite=300),
         }
 

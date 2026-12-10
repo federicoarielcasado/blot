@@ -155,6 +155,8 @@ def arrancar(j: Jugador, tr: Trabajo, t: datetime, p: dict) -> Jugador:
     minutos = lo + tr.dados.duracion * (hi - lo)
     if escalon(j, tr.nombre, p) >= 1:
         minutos *= 1 + p["maestria"]["duracion_bronce"]
+    if tr.acelerado:
+        minutos = p["bienvenida"]["minutos_primer_trabajo"]
     tr = replace(tr, inicio=t, duracion_base=minutos / 60, miembros=miembros)
     esperas = j.esperas
     d = datos(tr.nombre, p)

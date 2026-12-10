@@ -71,6 +71,28 @@ class Emblema:
 
 
 @dataclass(frozen=True)
+class RondaPractica:
+    numero: int
+    accion: str  # «atacar» o «escapar»
+    objeto: str | None
+    gano: bool | None  # None si fue un escape logrado
+
+
+@dataclass(frozen=True)
+class Practica:
+    """La pelea de la bienvenida contra el rival de práctica: no gasta nada ni cuenta para nada."""
+
+    poder_propio: float
+    poder_rival: float
+    salud_propia: float
+    salud_rival: float
+    objetos: dict[str, int] = field(default_factory=dict)  # los que tiene para usar
+    usados: dict[str, int] = field(default_factory=dict)
+    rondas: tuple[RondaPractica, ...] = ()
+    final: str | None = None
+
+
+@dataclass(frozen=True)
 class Candidato:
     """Un secuaz que se ofrece hoy: nombre, apellido y retrato coinciden en género."""
 
@@ -138,6 +160,7 @@ class Trabajo:
     extra_botin: float = 0.0
     heridos: tuple[int, ...] = ()
     resueltos: tuple[Resolucion, ...] = ()
+    acelerado: bool = False  # el primer trabajo de la bienvenida dura un minuto
 
     @property
     def fin(self) -> datetime:
@@ -205,6 +228,8 @@ class Jugador:
     peleas: dict[str, int] = field(default_factory=dict)  # en la temporada: «gano», «perdio», «escape»…
     candidatos: tuple[Candidato, ...] = ()  # los secuaces que se ofrecen hoy
     candidatos_dia: date | None = None  # día local en que se sortearon
+    bienvenida: str | None = None  # paso de la bienvenida guiada; None si ya la terminó
+    practica: Practica | None = None  # la pelea contra el rival de práctica
 
     def negocio(self, tipo: str) -> Negocio | None:
         """El negocio de ese tipo, o None si no está abierto."""
@@ -233,4 +258,5 @@ def nuevo_jugador(
         energia=float(p["energia"]["maximo_inicial"]),
         salud=float(p["salud"]["maximo"]),
         inventario=dict(p["jugador"]["kit_objetos"]),
+        bienvenida=None if es_ia else "llegada",
     )

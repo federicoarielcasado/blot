@@ -166,7 +166,7 @@
     <section class="caja tabla-caja"><table>
       <thead><tr><th>Organización</th><th class="num">Nivel</th><th class="num">Patrimonio</th><th class="num">Poderío</th>
         <th class="num">Sucio</th><th class="num">Limpio</th><th class="num">Energía</th><th class="num">Salud</th>
-        <th class="num">Banda</th><th>Negocios</th><th class="num">Trabajos</th><th class="num">Peleas G/P</th><th>Último pedido</th><th>Plataforma</th></tr></thead>
+        <th class="num">Banda</th><th>Negocios</th><th class="num">Trabajos</th><th class="num">Peleas G/P</th><th>Bienvenida</th><th>Último pedido</th><th>Plataforma</th></tr></thead>
       <tbody id="tabla-jugadores"></tbody></table></section>
   </div>
 
@@ -360,6 +360,7 @@ function pintarJugadores() {
       el("td", { class: "num" }, j.salud), el("td", { class: "num" }, j.banda), el("td", {}, neg),
       el("td", { class: "num" }, j.trabajos),
       el("td", { class: "num" }, `${j.peleas.gano || 0}/${j.peleas.perdio || 0}`),
+      el("td", {}, j.es_ia ? "—" : (j.bienvenida ? `en «${j.bienvenida.replaceAll("_", " ")}»` : "terminada")),
       el("td", {}, j.es_ia ? "—" : cuando(j.visto)), el("td", {}, j.es_ia ? "—" : plataforma(j.plataforma)));
     tr.onclick = () => abrirFicha(j.id);
     t.append(tr);

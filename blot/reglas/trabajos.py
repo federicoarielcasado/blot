@@ -122,7 +122,13 @@ def fichas(j: Jugador, ahora: datetime, *, params: dict | None = None) -> list[d
 
 
 def encolar(
-    j: Jugador, nombre: str, ahora: datetime, rng: random.Random, *, params: dict | None = None
+    j: Jugador,
+    nombre: str,
+    ahora: datetime,
+    rng: random.Random,
+    *,
+    acelerado: bool = False,
+    params: dict | None = None,
 ) -> Jugador:
     """Suma un trabajo a la cola; arranca solo si hay miembros y energía."""
     p = params or cargar()
@@ -132,7 +138,7 @@ def encolar(
         raise AccionInvalida(motivo)
     if len(cola.en_cola(j)) >= cola.lugares_cola(j, p):
         raise AccionInvalida("la cola está llena")
-    tr = Trabajo(id=j.proximo_id, nombre=nombre, dados=tirar_dados(nombre, rng, p))
+    tr = Trabajo(id=j.proximo_id, nombre=nombre, dados=tirar_dados(nombre, rng, p), acelerado=acelerado)
     j = replace(j, trabajos=j.trabajos + (tr,), proximo_id=j.proximo_id + 1)
     return avanzar(j, ahora, params=p)  # arranca ya si puede
 

@@ -126,3 +126,21 @@ def test_sirve_la_aplicacion_el_arte_y_el_catalogo(mundo):
     assert catalogo["trabajos"]["catalogo"]["robar_muelle"]["nivel"] == 1
     assert "ia" not in catalogo  # lo de la IA no se muestra
     assert cliente.get("/acciones/nada").status_code in (404, 405)  # la API sigue teniendo prioridad
+
+
+def test_bienvenida_guiada_paso_a_paso(mundo):
+    cliente, reloj, repo = mundo
+    a = entrar(cliente, repo)
+    seguir = lambda: cliente.post("/acciones/bienvenida_seguir", headers=a)  # noqa: E731
+    assert cliente.get("/estado", headers=a).json()["bienvenida"]["paso"] == "llegada"
+    assert seguir().json()["bienvenida"]["paso"] == "organizacion"
+    r = seguir()
+    assert r.status_code == 400 and "fundar" in r.json()["detail"]
+    cliente.post("/organizacion", json={"nombre": "Los Paz", "emblema": EMBLEMA}, headers=a)
+    assert seguir().json()["bienvenida"]["paso"] == "primer_trabajo"
+    r = cliente.post("/acciones/primer_trabajo", headers=a).json()
+    assert r["jugador"]["trabajos"][0]["acelerado"]
+    reloj.t += timedelta(minutes=2)
+    assert seguir().json()["bienvenida"] == {"paso": "cadena", "numero": 4, "total": 8,
+                                            "falta": "falta abrir el punto de venta"}
+    assert cliente.post("/acciones/bienvenida_saltar", headers=a).json()["bienvenida"] is None

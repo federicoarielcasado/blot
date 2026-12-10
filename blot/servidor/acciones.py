@@ -13,7 +13,7 @@ import math
 import random
 from datetime import datetime
 
-from blot.reglas import banda, catalogo, cola, combate, economia, mercado, produccion, trabajos
+from blot.reglas import banda, bienvenida, catalogo, cola, combate, economia, mercado, produccion, trabajos
 from blot.reglas.combate import programar_defensa
 from blot.reglas.estado import AccionInvalida, Jugador, ReglaDefensa
 from blot.reglas.progresion import energia_maxima, respeto_acumulado
@@ -105,6 +105,33 @@ def _defensa(j, ahora, rng, p, *, reglas: list):
     return programar_defensa(avanzar(j, ahora, params=p), reglas, params=p)
 
 
+# --- Bienvenida guiada ------------------------------------------------------
+
+
+def _bienvenida_seguir(j, ahora, rng, p):
+    return bienvenida.siguiente(avanzar(j, ahora, params=p), params=p)
+
+
+def _bienvenida_saltar(j, ahora, rng, p):
+    return bienvenida.saltar(avanzar(j, ahora, params=p))
+
+
+def _primer_trabajo(j, ahora, rng, p):
+    return bienvenida.primer_trabajo(j, ahora, rng, params=p)
+
+
+def _practica_empezar(j, ahora, rng, p):
+    return bienvenida.empezar_practica(j, ahora, params=p)
+
+
+def _practica_ronda(j, ahora, rng, p, *, accion: str, objeto: str | None = None):
+    return bienvenida.ronda_practica(avanzar(j, ahora, params=p), accion, rng, objeto=objeto, params=p)
+
+
+def _defensa_propuesta(j, ahora, rng, p):
+    return programar_defensa(avanzar(j, ahora, params=p), [bienvenida.regla_propuesta(p)], params=p)
+
+
 ACCIONES = {
     "cobrar": _cobrar,
     "lavar": _lavar,
@@ -126,6 +153,12 @@ ACCIONES = {
     "equipar": _equipar,
     "armar_guardia": _armar_guardia,
     "defensa": _defensa,
+    "bienvenida_seguir": _bienvenida_seguir,
+    "bienvenida_saltar": _bienvenida_saltar,
+    "primer_trabajo": _primer_trabajo,
+    "practica_empezar": _practica_empezar,
+    "practica_ronda": _practica_ronda,
+    "defensa_propuesta": _defensa_propuesta,
 }
 
 
@@ -164,6 +197,15 @@ def _negocios(j: Jugador, p: dict) -> dict:
                       "bajo_llave": math.floor(combate.bajo_llave(tipo, n, p)),
                       "expuesto": math.floor(combate.expuesto(tipo, n, p))}
     return info
+
+
+def _bienvenida(j: Jugador, p: dict) -> dict | None:
+    """En qué paso está y qué le falta; None si ya la terminó."""
+    if j.bienvenida is None:
+        return None
+    lista = bienvenida.pasos(p)
+    return {"paso": j.bienvenida, "numero": lista.index(j.bienvenida) + 1, "total": len(lista),
+            "falta": bienvenida.pendiente(j, j.bienvenida, p)}
 
 
 def _inventario(j: Jugador, p: dict) -> dict:
@@ -208,6 +250,7 @@ def vista(j: Jugador, ahora: datetime, p: dict) -> dict:
         "trabajos_info": trabajos.fichas(j, ahora, params=p),
         "negocios_info": _negocios(j, p),
         "inventario_info": _inventario(j, p),
+        "bienvenida": _bienvenida(j, p),
         "medico": {"salud": mercado.precio_salud(j, max(0.0, p["salud"]["maximo"] - j.salud), p),
                    "secuaz": mercado.precio_secuaz(j, p)},
         "carga_lavadero": economia.carga_disponible(j, params=p) if j.lavadero else 0,

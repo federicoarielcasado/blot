@@ -365,3 +365,11 @@ poderio_golpe = 0.5                 # provisorio: los golpes a negocios suman me
 poderio_repetido = [1.0, 0.6, 0.3, 0.1]   # provisorio: victorias contra el mismo rival en 24 h
 mostrar = 50
 podio = 3                           # provisorio: puestos con distinción al cierre; la IA no los ocupa
+
+# --- Bienvenida guiada ------------------------------------------------------
+[bienvenida]
+pasos = ["llegada", "organizacion", "primer_trabajo", "cadena", "secuaz", "pelea", "defensa", "cierre"]
+primer_trabajo = "robar_muelle"
+minutos_primer_trabajo = 1          # solo esa vez
+poder_rival_practica = 0.6          # provisorio: el rival de práctica tiene este tanto de tu poder
+regla_propuesta = { condicion = "salud_bajo_50", accion = "venda" }
