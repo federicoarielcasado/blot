@@ -33,13 +33,19 @@ def valor(j: Jugador, tipo: str, p: dict) -> float:
     raise AccionInvalida(f"no existe el ranking «{tipo}»")
 
 
+def hasta(j: Jugador, ahora: datetime, p: dict) -> Jugador:
+    """El jugador llevado hasta `ahora`; si ya pasó ese momento (el ranking congelado
+    al cierre y un estado guardado después), queda como está."""
+    return avanzar(j, ahora, params=p) if j.actualizado <= ahora else j
+
+
 def tabla(
     jugadores: list[Jugador], tipo: str, ahora: datetime, *, params: dict | None = None
 ) -> list[Fila]:
     """Todos, de mayor a menor. Los empates comparten posición y se ordenan por id."""
     p = params or cargar()
     valores = sorted(
-        ((valor(avanzar(j, ahora, params=p), tipo, p), j) for j in jugadores),
+        ((valor(hasta(j, ahora, p), tipo, p), j) for j in jugadores),
         key=lambda vj: (-vj[0], vj[1].id),
     )
     filas: list[Fila] = []

@@ -176,8 +176,6 @@ input[type=text]:focus { outline: none; border-color: var(--acento); }
 .clave-valor dt { color: var(--suave); }
 .clave-valor dd { margin: 0; text-align: right; font-variant-numeric: tabular-nums; }
 
-.proximamente { display: grid; grid-template-columns: 300px 1fr; gap: 24px; align-items: center; }
-.proximamente img { width: 100%; border-radius: var(--radio); filter: grayscale(1); border: 1px solid var(--borde); }
 
 /* --- Crear la organización ------------------------------------------------ */
 .fundar { max-width: 1100px; margin: 0 auto; padding: 40px 32px 60px; }
@@ -313,3 +311,22 @@ input.numero {
 .salud-pelea .lado .valor { font-family: var(--titulo); font-size: 30px; }
 .salud-pelea .barrita { height: 10px; }
 .controles { flex-wrap: wrap; }
+
+/* --- Ranking -------------------------------------------------------------- */
+.podio { display: grid; grid-template-columns: repeat(3, 1fr); gap: 18px; margin-bottom: 18px; align-items: end; }
+.podio .tarjeta { display: grid; justify-items: center; gap: 8px; text-align: center; }
+.podio .lugar-1 { padding-top: 30px; border-color: var(--acento); }
+.podio .medalla { font-family: var(--titulo); font-size: 34px; color: var(--suave); line-height: 1; }
+.podio .lugar-1 .medalla { color: var(--acento); }
+.podio h3 { margin: 0; }
+.podio .valor { font-family: var(--titulo); font-size: 26px; letter-spacing: 1px; }
+.fila.ranking { gap: 14px; }
+.fila.ranking .posicion, .cierre .posicion { font-family: var(--titulo); font-size: 22px; width: 34px; color: var(--suave); text-align: right; }
+.fila.ranking .nombre { display: flex; gap: 8px; align-items: center; }
+.fila.ranking .valor { font-family: var(--titulo); font-size: 22px; letter-spacing: .5px; }
+.fila.propia { background: #4fb3bf14; border-radius: 8px; padding-left: 8px; padding-right: 8px; }
+.fila.separador { justify-content: center; color: var(--suave); }
+.portada .caja.cierre { width: min(760px, 100%); text-align: left; }
+.cierre h1 { font-family: var(--titulo); font-weight: 400; font-size: 46px; letter-spacing: 2px; margin: 0; text-align: center; }
+.cierre .ambiente, .cierre .logo-caja { text-align: center; }
+.dos-iguales { grid-template-columns: 1fr 1fr; }

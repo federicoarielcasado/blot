@@ -13,6 +13,7 @@ import { pantallaBanda } from "./pantallas/banda.js";
 import { pantallaInventario } from "./pantallas/inventario.js";
 import { pantallaMercado } from "./pantallas/mercado.js";
 import { pantallaCombate } from "./pantallas/combate.js";
+import { pantallaRanking } from "./pantallas/ranking.js";
 import { PESTANAS } from "./textos.js";
 import { avisar, capital, el, fmt, html, logo, plata } from "./util.js";
 
@@ -197,7 +198,7 @@ export class Juego {
     const foco = document.activeElement;
     if (!arriba && foco && this.contenido.contains(foco) && ["INPUT", "SELECT", "TEXTAREA"].includes(foco.tagName)) return;
     const ruta = this.ruta();
-    const pantalla = PANTALLAS[ruta] ?? proximamente;
+    const pantalla = PANTALLAS[ruta] ?? pantallaInicio;
     this.pantalla = pantalla(this, ruta) ?? null;
     this.contenido.replaceChildren(this.pantalla.nodo);
     if (arriba) scrollTo(0, 0);
@@ -207,26 +208,5 @@ export class Juego {
 const PANTALLAS = {
   inicio: pantallaInicio, trabajos: pantallaTrabajos, negocios: pantallaNegocios,
   banda: pantallaBanda, inventario: pantallaInventario, mercado: pantallaMercado, combate: pantallaCombate,
+  ranking: pantallaRanking,
 };
-
-const PROXIMAS = {
-  trabajos: ["/arte/ilus/trabajos/traslado_nocturno.webp", "La cola de trabajos, los imprevistos y la bitácora."],
-  combate: ["/arte/ilus/pelea/pelea_choque.webp", "Elegir rival, la pelea por rondas y la defensa programada."],
-  negocios: ["/arte/ilus/instalaciones/deposito.webp", "Depósito, punto de venta, lavadero y cuartel, con sus mejoras y guardias."],
-  banda: ["/arte/ilus/escenas/escena_puerto.webp", "Los candidatos del día, los secuaces y sus armas."],
-  mercado: ["/arte/ilus/lugares/puesto_armero.webp", "Armero, ferretería, farmacia y médico."],
-  inventario: ["/arte/ilus/objetos/libreta.webp", "Armas, herramientas y objetos para los imprevistos."],
-  ranking: ["/arte/ilus/lugares/cierre_temporada.webp", "Patrimonio y poderío de la temporada."],
-};
-
-function proximamente(juego, ruta) {
-  const [imagen, texto] = PROXIMAS[ruta];
-  const nombre = PESTANAS.find(([c]) => c === ruta)[1];
-  return {
-    nodo: el("div", {},
-      el("div", { class: "encabezado" }, el("h1", {}, nombre)),
-      el("div", { class: "tarjeta proximamente" }, el("img", { src: imagen, alt: "" }),
-        el("div", {}, el("p", { class: "ambiente", style: { fontSize: "18px" } }, "Esta parte de la ciudad todavía está cerrada."),
-          el("p", { class: "suave" }, texto + " Llega en las próximas versiones de la prueba.")))),
-  };
-}

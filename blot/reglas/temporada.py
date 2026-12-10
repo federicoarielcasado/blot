@@ -71,7 +71,7 @@ def toca_aviso_mitad(inicio: datetime, ahora: datetime, *, params: dict | None =
 def resumen(j: Jugador, ahora: datetime, *, params: dict | None = None) -> dict:
     """El resumen personal del aviso de mitad y de la pantalla de cierre."""
     p = params or cargar()
-    j = avanzar(j, ahora, params=p)
+    j = avanzar(j, ahora, params=p) if j.actualizado <= ahora else j
     maestrias = {n: e for n in j.maestria if (e := cola.escalon(j, n, p)) > 0}
     return {
         "patrimonio": patrimonio(j, params=p),

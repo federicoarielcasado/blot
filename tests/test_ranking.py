@@ -1,5 +1,5 @@
 from dataclasses import replace
-from datetime import datetime, timezone
+from datetime import datetime, timedelta, timezone
 
 import pytest
 
@@ -39,3 +39,9 @@ def test_vista_muestra_los_primeros_y_la_fila_propia():
 def test_ranking_desconocido():
     with pytest.raises(AccionInvalida):
         tabla([j("a")], "territorio", T0, params=P)
+
+
+def test_el_ranking_congelado_no_retrocede_el_tiempo():
+    """Un estado guardado después del cierre se toma tal cual, sin avanzar hacia atrás."""
+    tarde = replace(j("a", 100), actualizado=T0 + timedelta(days=1))
+    assert tabla([tarde], "patrimonio", T0, params=P)[0].id == "a"

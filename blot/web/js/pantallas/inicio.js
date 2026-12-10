@@ -35,6 +35,11 @@ export function pantallaInicio(juego) {
         el("div", { class: "cuerpo" }, el("div", { class: "nombre" }, tr ? TRABAJOS[tr.nombre] ?? tr.nombre : "Un trabajo en curso"), vence),
         el("a", { class: "boton", href: "#trabajos" }, "Responder"))));
   }
+  if (juego.estado.temporada?.aviso_mitad) {
+    urgentes.push(el("section", { class: "tarjeta" }, el("h2", {}, "Mitad de temporada"),
+      el("p", { class: "suave" }, `Quedan ${juego.catalogo.temporada.dias - juego.estado.temporada.dia + 1} días. El ranking se congela el ${fechaCorta(juego.estado.temporada.cierre)}.`),
+      el("a", { class: "boton", href: "#ranking" }, "Ver el ranking")));
+  }
   if (juego.estado.pelea) {
     urgentes.push(el("section", { class: "tarjeta peligro" }, el("h2", {}, "Hay una pelea en curso"),
       el("p", { class: "suave" }, "Mientras dure, no podés hacer otra cosa."), el("a", { class: "boton", href: "#combate" }, "Ir a la pelea")));

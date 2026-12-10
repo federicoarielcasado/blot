@@ -3,6 +3,7 @@
 import { api, cerrarSesion, ErrorApi, token } from "./api.js";
 import { pantallaEntrar } from "./pantallas/entrar.js";
 import { pantallaFundar } from "./pantallas/fundar.js";
+import { pantallaCierre } from "./pantallas/ranking.js";
 import { Juego } from "./juego.js";
 import { el, logo } from "./util.js";
 
@@ -32,6 +33,7 @@ export async function arrancar() {
 function cerrado(e) {
   juego?.detener();
   juego = null;
+  if (e instanceof ErrorApi && e.estado === 403 && /terminó/.test(e.message)) return pantallaCierre(raiz);
   const mensaje = e?.message || "no hay conexión con el servidor";
   raiz.replaceChildren(el("div", { class: "portada", style: { "--img": "url(/arte/ilus/lugares/llegada_puerto.webp)" } },
     el("div", { class: "caja" },
