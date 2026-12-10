@@ -49,7 +49,15 @@ Cada temporada dura 2 meses por defecto, es un parámetro ajustable a 1 o 3 mese
 - **Justificación narrativa**: un gran operativo federal desarma el bajo mundo, y las organizaciones destacadas quedan como leyendas.
 - **Reglas por temporada**: cada una puede cambiar algo del mundo, por ejemplo cripto en caída, frontera cerrada o puerto militarizado.
 
-&#91;embedded content: fases de la temporada · 4 fases y el wipe\]
+**La temporada termina en La Guerra y un wipe total.** Porcentaje de la duración; días para una temporada de 2 meses.
+
+| Fase | Duración | Qué pasa |
+| --- | --- | --- |
+| Arranque | 15% · ~9 días | Novatos protegidos, primeros negocios, encargos como guía |
+| Expansión | 50% · ~30 días | PvP individual, clanes y barrios, guerras rankeadas |
+| Tensión | 10% · ~6 días | Se cierran alianzas, acumular recursos |
+| La Guerra | 25% · ~15 días | Guerras de clanes en mapa por turnos; define al campeón |
+| Wipe | — | Operativo federal: se borra todo menos el legado |
 
 La Guerra ocupa el último cuarto de la temporada, y el wipe borra todo menos el legado.
 
@@ -644,7 +652,16 @@ Reglas:
 
 El desarrollo avanza en seis fases. Cada una tiene una condición de salida que hay que cumplir antes de pasar a la siguiente. El MVP responde una sola pregunta: **¿el loop diario de cobrar, invertir, trabajar y atacar engancha durante una temporada corta?**
 
-&#91;embedded content: hoja de ruta · 6 fases con su condición de salida\]
+**El MVP valida el loop diario antes de sumar economía y clanes.**
+
+| Fase | Qué incluye | Condición de salida |
+| --- | --- | --- |
+| 0 · Simulación | Script en Python: economía, recargas y perfiles de jugador | El casual logra al menos el 85% del intensivo y nadie queda trabado |
+| 1 · MVP | 1 ciudad, 3 negocios, trabajos rápidos, PvP simple y temporada de prueba de 2 semanas | Los testers siguen entrando al final de la segunda semana |
+| 2 · Profundidad económica | Ciudades, orígenes, lavado, cripto, notoriedad, encargos y fabricación | Ninguna estrategia domina |
+| 3 · Lo social | Clanes, territorio, guerras, circuito clandestino, contratos y golpes | Ningún clan controla todo y el que juega solo tiene su lugar |
+| 4 · Temporada completa y lanzamiento | Fases, La Guerra, legado, tutorial, arte final y anti-trampas | Una temporada de 2 meses funciona de punta a punta |
+| 5 · Expansiones | Policía jugable, tablero tipo Clash, expansión de clanes y eventos de temporada | — |
 
 La economía se profundiza antes que lo social, porque el territorio de los clanes depende de que los negocios y el lavado ya estén balanceados.
 
@@ -700,7 +717,7 @@ De aquí en adelante se trabaja un aspecto chico por vez, en orden de dependenci
 
 - [x] Tecnología: aplicación web con Python o Godot. Se decide antes de la fase 1.
 
-  Resuelto: servidor en Python (FastAPI y PostgreSQL) con las reglas del juego en un módulo compartido con la simulación, y aplicación web responsive. Más adelante, la misma web envuelta para Google Play y Steam.
+  Resuelto: servidor en Python (FastAPI; SQLite alcanza para la prueba y PostgreSQL queda como opción) con las reglas del juego en un módulo compartido con la simulación, y aplicación web responsive. Más adelante, la misma web envuelta para Google Play y Steam.
 
   Prueba del MVP: servidor en la PC de Fede, expuesto con un túnel gratuito (por ejemplo Cloudflare Tunnel), abierto de 10 a 22 durante los 14 días, con copia de seguridad diaria. El estado se calcula por marcas de tiempo, así que la producción y la energía siguen corriendo con el servidor cerrado.
 - [ ] Monetización: si el juego cobra y cómo, sin caer en pay-to-win.
@@ -718,8 +735,10 @@ De aquí en adelante se trabaja un aspecto chico por vez, en orden de dependenci
 
 ### Orden propuesto de los próximos aspectos
 
-1. Simulación de temporada en Python (fase 0): el módulo de reglas que después usa el servidor, con los valores cargados. Decide la cola (encolar el mismo trabajo varias veces o más lugares) y calibra la economía a 14 días.
-2. Inicio de la fase 1: servidor (FastAPI y PostgreSQL) y aplicación web.
-3. Pantallas que faltan, a medida que se programan: negocios, banda, mercado e inventario, elegir rival, ranking, crear organización y versión para celular.
-4. Prueba de 14 días con los testers y el servidor de Discord.
+Hecho: la simulación de la fase 0 (cumple las condiciones de salida), el servidor con la IA y el panel de control, y la versión de escritorio de la aplicación web con la bienvenida guiada y las herramientas para testers.
+
+1. Prueba interna, siguiendo la guía de la prueba (`docs/prueba.md` en el repositorio).
+2. Prueba de 14 días con los testers y el servidor de Discord.
+3. Versión para celular de la aplicación web.
+4. Más adelante: empaquetar la aplicación para PC y Android. Hasta entonces se juega en el navegador.
 5. Opcional: corregir la pistola de nivel 2 y sumar retratos para la IA y los secuaces.
