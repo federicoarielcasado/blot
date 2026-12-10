@@ -7,6 +7,12 @@
 import { accion, api, cerrarSesion, ErrorApi } from "./api.js";
 import { emblemaSvg } from "./emblema.js";
 import { pantallaInicio } from "./pantallas/inicio.js";
+import { pantallaTrabajos } from "./pantallas/trabajos.js";
+import { pantallaNegocios } from "./pantallas/negocios.js";
+import { pantallaBanda } from "./pantallas/banda.js";
+import { pantallaInventario } from "./pantallas/inventario.js";
+import { pantallaMercado } from "./pantallas/mercado.js";
+import { pantallaCombate } from "./pantallas/combate.js";
 import { PESTANAS } from "./textos.js";
 import { avisar, capital, el, fmt, html, logo, plata } from "./util.js";
 
@@ -187,6 +193,9 @@ export class Juego {
   /** Pinta la pestaña actual. Con `arriba`, vuelve al principio de la página. */
   mostrar(arriba = true) {
     this.pintarPestanas();
+    // Un refresco automático no pisa lo que el jugador está escribiendo.
+    const foco = document.activeElement;
+    if (!arriba && foco && this.contenido.contains(foco) && ["INPUT", "SELECT", "TEXTAREA"].includes(foco.tagName)) return;
     const ruta = this.ruta();
     const pantalla = PANTALLAS[ruta] ?? proximamente;
     this.pantalla = pantalla(this, ruta) ?? null;
@@ -195,7 +204,10 @@ export class Juego {
   }
 }
 
-const PANTALLAS = { inicio: pantallaInicio };
+const PANTALLAS = {
+  inicio: pantallaInicio, trabajos: pantallaTrabajos, negocios: pantallaNegocios,
+  banda: pantallaBanda, inventario: pantallaInventario, mercado: pantallaMercado, combate: pantallaCombate,
+};
 
 const PROXIMAS = {
   trabajos: ["/arte/ilus/trabajos/traslado_nocturno.webp", "La cola de trabajos, los imprevistos y la bitácora."],

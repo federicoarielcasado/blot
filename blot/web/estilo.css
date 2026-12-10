@@ -131,6 +131,7 @@ input[type=text]:focus { outline: none; border-color: var(--acento); }
 .encabezado h1 { font-family: var(--titulo); font-weight: 400; font-size: 40px; letter-spacing: 1.5px; margin: 0; line-height: 1; }
 .grilla { display: grid; gap: 18px; }
 .dos-columnas { grid-template-columns: minmax(0, 1fr) 340px; align-items: start; }
+.grilla > * { min-width: 0; }  /* que un selector largo no ensanche la columna */
 .tarjetas { grid-template-columns: repeat(auto-fill, minmax(300px, 1fr)); }
 
 .tarjeta { background: var(--tarjeta); border: 1px solid var(--borde); border-radius: var(--radio); padding: 18px 20px; }
@@ -142,7 +143,8 @@ input[type=text]:focus { outline: none; border-color: var(--acento); }
 .tarjeta.alerta { border-color: var(--alerta); background: linear-gradient(#d9a54a10, transparent), var(--tarjeta); }
 .tarjeta.alerta > h2 { color: var(--alerta); }
 .tarjeta.peligro { border-color: var(--peligro); }
-.tarjeta .pie { margin-top: 12px; display: flex; gap: 10px; align-items: center; }
+.pie { display: flex; gap: 10px; align-items: center; }
+.tarjeta .pie { margin-top: 12px; }
 
 /* Portada de la organización en Inicio */
 .portada-org {
@@ -210,3 +212,104 @@ input[type=text]:focus { outline: none; border-color: var(--acento); }
   box-shadow: 0 10px 30px #0008;
 }
 #aviso.error { border-left-color: var(--peligro); }
+
+/* --- Trabajos ------------------------------------------------------------- */
+input.numero {
+  font: 600 15px var(--ui); color: var(--texto); background: #0b0c0e; border: 1px solid var(--borde);
+  border-radius: 8px; padding: 6px 8px; width: 84px; text-align: right;
+}
+.tablero { grid-template-columns: repeat(auto-fill, minmax(250px, 1fr)); }
+.tarjeta h3 { font-size: 17px; margin: 12px 0 10px; }
+.trabajo { padding: 0 0 14px; overflow: hidden; display: flex; flex-direction: column; }
+.trabajo > :not(.imagen) { margin-left: 16px; margin-right: 16px; }
+.trabajo .imagen {
+  height: 130px; background: var(--img) center / cover no-repeat; filter: grayscale(1);
+  display: flex; gap: 6px; align-items: flex-start; padding: 10px; border-bottom: 1px solid var(--borde);
+}
+.trabajo .imagen .chip { background: #0e0f11d9; }
+.trabajo .clave-valor { font-size: 13px; gap: 4px 12px; }
+.trabajo .maestria { display: flex; gap: 8px; align-items: center; font-size: 12px; margin-top: 10px; }
+.trabajo .pie { margin-top: auto; padding-top: 12px; }
+.trabajo.bloqueado { opacity: .55; }
+.encabezado-seccion { font-family: var(--titulo); font-size: 28px; letter-spacing: 1.5px; margin: 8px 0 0; font-weight: 400; }
+
+.imprevisto { display: grid; grid-template-columns: 200px 1fr; gap: 18px; align-items: center; margin-bottom: 14px; }
+.imprevisto img { width: 100%; border-radius: 8px; filter: grayscale(1); border: 1px solid #ffffff1a; }
+.imprevisto .ambiente { color: #d6d0c4; font-size: 15px; line-height: 1.6; margin: 6px 0 0; }
+.opciones-imprevisto { display: grid; grid-template-columns: repeat(3, 1fr); gap: 12px; }
+.opcion-imprevisto {
+  display: grid; gap: 4px; text-align: left; align-content: start; justify-content: stretch;
+  background: var(--tarjeta2); border: 1px solid var(--borde); border-radius: 8px; padding: 12px 14px; font-weight: 400;
+}
+.opcion-imprevisto small { font-size: 11px; letter-spacing: 1.2px; text-transform: uppercase; color: var(--suave); font-weight: 600; }
+.opcion-imprevisto.arriesgada small { color: var(--peligro); }
+.opcion-imprevisto.objeto { border-color: #ffffff55; }
+.opcion-imprevisto strong { font-size: 16px; }
+.opcion-imprevisto span { color: var(--suave); font-size: 13px; }
+.opcion-imprevisto em { justify-self: start; font-style: normal; margin-top: 4px; }
+.opcion-imprevisto.bloqueada { opacity: .6; border-style: dashed; }
+
+/* --- Negocios ------------------------------------------------------------- */
+.negocios { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+.negocio { padding: 0; overflow: hidden; display: grid; grid-template-columns: 220px 1fr; }
+.negocio .imagen {
+  background: var(--img) center / cover no-repeat; filter: grayscale(1); min-height: 240px;
+  padding: 10px; border-right: 1px solid var(--borde);
+}
+.negocio .imagen .chip { background: #0e0f11d9; }
+.negocio.cerrado .imagen { opacity: .4; }
+.cuerpo-negocio { padding: 16px 18px; display: flex; flex-direction: column; gap: 10px; }
+.cuerpo-negocio > h2 { margin: 0; font-family: var(--titulo); font-weight: 400; font-size: 26px; letter-spacing: 1.5px; display: flex; gap: 10px; align-items: baseline; }
+.cuerpo-negocio > h2 small { font-family: var(--ui); font-size: 13px; color: var(--tenue); letter-spacing: 0; }
+.cuerpo-negocio p { margin: 0; }
+.cuerpo-negocio .pie { margin-top: auto; }
+.fila.guardia { border-top: 1px solid var(--borde); padding-top: 10px; }
+.selector { font: 500 13px var(--ui); color: var(--texto); background: #0b0c0e; border: 1px solid var(--borde); border-radius: 8px; padding: 6px 8px; }
+
+/* --- Banda ---------------------------------------------------------------- */
+.miembros { grid-template-columns: repeat(auto-fill, minmax(330px, 1fr)); }
+.miembro { display: grid; grid-template-columns: 120px 1fr; gap: 16px; align-items: start; }
+.miembro .retrato { width: 120px; aspect-ratio: 4 / 5; object-fit: cover; border-radius: 6px; filter: grayscale(1); border: 1px solid #ffffff1a; }
+.miembro .datos { display: grid; gap: 6px; justify-items: start; }
+.miembro .rol { font-size: 11px; letter-spacing: 1.3px; text-transform: uppercase; color: var(--suave); }
+.miembro h3 { margin: 0; font-size: 18px; }
+.miembro label { font-size: 12px; margin-top: 6px; }
+.miembro .pie { margin-top: 4px; flex-wrap: wrap; }
+.miembro.vacio-lugar { grid-template-columns: 1fr; border-style: dashed; background: transparent; min-height: 120px; }
+.candidatos { grid-template-columns: repeat(auto-fill, minmax(200px, 1fr)); }
+.candidato { display: grid; gap: 8px; justify-items: center; text-align: center; }
+.candidato img { width: 140px; aspect-ratio: 4 / 5; object-fit: cover; border-radius: 6px; filter: grayscale(1); }
+.candidato h3 { margin: 0; }
+.candidato p { margin: 0; font-size: 13px; }
+
+/* --- Inventario ----------------------------------------------------------- */
+.articulos { grid-template-columns: repeat(auto-fill, minmax(340px, 1fr)); margin-bottom: 18px; }
+.articulo { display: grid; grid-template-columns: 96px 1fr; gap: 14px; align-items: center; }
+.articulo img { width: 96px; height: 96px; object-fit: cover; border-radius: 8px; filter: grayscale(1); background: #000; }
+.articulo h3 { margin: 0 0 4px; display: flex; gap: 10px; align-items: baseline; }
+.articulo .cantidad { font-family: var(--titulo); font-size: 22px; color: var(--suave); font-weight: 400; }
+.articulo .suave { font-size: 13px; }
+.articulo .pie { flex-wrap: wrap; margin-top: 10px; }
+
+/* --- Mercado -------------------------------------------------------------- */
+.puesto { padding: 0; overflow: hidden; display: grid; grid-template-columns: 200px 1fr; }
+.puesto .imagen { background: var(--img) center / cover no-repeat; filter: grayscale(1); border-right: 1px solid var(--borde); min-height: 220px; }
+.fila .miniatura.cuadrada { width: 46px; height: 46px; background: #000; }
+
+/* --- Combate -------------------------------------------------------------- */
+.rival .cabeza { display: flex; gap: 14px; align-items: center; }
+.rival .cabeza .cuerpo { flex: 1; }
+.rival h3 { margin: 0 0 2px; display: flex; gap: 8px; align-items: center; font-size: 18px; }
+.rival .probabilidad { text-align: right; color: var(--suave); font-size: 12px; }
+.rival .probabilidad strong { display: block; font-family: var(--titulo); font-size: 28px; font-weight: 400; color: var(--acento); letter-spacing: 1px; }
+.golpes { display: grid; gap: 6px; margin-top: 10px; padding-top: 10px; border-top: 1px solid var(--borde); }
+.golpe { display: flex; gap: 10px; align-items: center; font-size: 13px; }
+.regla { display: flex; gap: 8px; align-items: center; margin-bottom: 8px; }
+.regla .selector { flex: 1; min-width: 0; }
+.numero-regla { font-family: var(--titulo); font-size: 22px; color: var(--suave); width: 16px; }
+.escena { height: 300px; border-radius: var(--radio); border: 1px solid var(--borde); background: var(--img) center / cover no-repeat; filter: grayscale(1) contrast(1.05); }
+.salud-pelea { display: grid; grid-template-columns: 1fr auto 1fr; gap: 24px; align-items: center; }
+.salud-pelea .lado .rotulo { font-size: 12px; letter-spacing: 1.2px; text-transform: uppercase; color: var(--suave); }
+.salud-pelea .lado .valor { font-family: var(--titulo); font-size: 30px; }
+.salud-pelea .barrita { height: 10px; }
+.controles { flex-wrap: wrap; }

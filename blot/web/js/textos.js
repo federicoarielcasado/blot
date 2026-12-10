@@ -61,3 +61,19 @@ export function retrato(clave) {
     : clave.startsWith("secuaz") ? "retratos_secuaces" : "retratos_jugador";
   return `/arte/ilus/${carpeta}/${clave}.webp`;
 }
+
+export const ARMAS = {
+  navaja: "Navaja", cuchillo: "Cuchillo", pistola: "Pistola", pistola_silenciada: "Pistola silenciada",
+  escopeta_recortada: "Escopeta recortada", escopeta_bombeo: "Escopeta de bombeo",
+  subfusil: "Subfusil", subfusil_silenciado: "Subfusil silenciado",
+};
+
+/** Nombre de cualquier cosa del inventario. */
+export const articulo = (clave) => ARMAS[clave] ?? OBJETOS[clave] ?? clave;
+
+/** Imagen de cualquier cosa del inventario. */
+export function imagenArticulo(clave) {
+  if (clave in ARMAS) return `/arte/ilus/armas/${clave}.webp`;
+  if (clave === "taladro" || clave === "tableta") return `/arte/ilus/herramientas/${clave}.webp`;
+  return `/arte/ilus/objetos/${clave === "bomba_humo" ? "humo" : clave}.webp`;
+}
