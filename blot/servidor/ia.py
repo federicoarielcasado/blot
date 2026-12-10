@@ -87,36 +87,43 @@ def _atacar(j: Jugador, mundo: SimpleNamespace, ahora: datetime, rng: random.Ran
         j, d, pelea = iniciar(j, mundo.jugadores[id_], ahora, enfoque=enfoque, negocio=negocio,
                               params=p)
         pelea = pelear(pelea, rng, p)
-        j, d, _ = cerrar(j, d, pelea, ahora, rng, params=p)
+        j, d, r = cerrar(j, d, pelea, ahora, rng, params=p)
         mundo.jugadores[id_] = d
         mundo.cambiados.add(id_)
+        mundo.ataques.append({"rival": id_, "negocio": negocio, "final": r.final, "botin": r.botin})
     return j
 
 
-def jugar_sesion(repo: Repositorio, id: str, ahora: datetime, rng: random.Random, p: dict) -> bool:
-    """Una entrada de un rival. Devuelve False si no pudo jugar (estaba en una pelea)."""
+def jugar_sesion(repo: Repositorio, id: str, ahora: datetime, rng: random.Random,
+                 p: dict) -> list[dict] | None:
+    """Una entrada de un rival: devuelve sus ataques, o None si no pudo jugar (estaba peleando)."""
     ids = repo.ids()
     with repo.bloquear(*ids) as lote:
         en_curso = pvp.al_dia(lote, ahora, rng, p)
         if id in en_curso:
-            return False
+            return None
         libres = {i: lote[i] for i in ids if i not in en_curso and i != id}
-        mundo = SimpleNamespace(jugadores=libres, cambiados=set())
+        mundo = SimpleNamespace(jugadores=libres, cambiados=set(), ataques=[])
         j = sesion(lote[id], ahora, rng, perfil(p), p, [],
                    pvp=lambda j, t: _atacar(j, mundo, t, rng, p))
         lote.guardar(j)
         for otro in mundo.cambiados:
             lote.guardar(mundo.jugadores[otro])
-    return True
+    return mundo.ataques
 
 
-def correr(repo: Repositorio, ahora: datetime, rng: random.Random, p: dict) -> int:
-    """Juega las sesiones que ya tocaban y agenda las siguientes. Devuelve cuántas jugó."""
-    jugadas = 0
+def correr(repo: Repositorio, ahora: datetime, rng: random.Random,
+           p: dict) -> list[tuple[str, list[dict]]]:
+    """Juega las sesiones que ya tocaban y agenda las siguientes.
+
+    Devuelve (rival, sus ataques) por cada sesión jugada.
+    """
+    jugadas = []
     for id in repo.agenda_vencida(ahora):
-        if jugar_sesion(repo, id, ahora, rng, p):
-            jugadas += 1
-            repo.agendar(id, proxima_sesion(id, ahora, p))
-        else:
+        ataques = jugar_sesion(repo, id, ahora, rng, p)
+        if ataques is None:
             repo.agendar(id, ahora + REINTENTO)
+            continue
+        jugadas.append((id, ataques))
+        repo.agendar(id, proxima_sesion(id, ahora, p))
     return jugadas

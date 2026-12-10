@@ -259,6 +259,54 @@ class Repositorio:
             t = con.execute(select(agenda_ia.c.proxima).where(agenda_ia.c.id == id)).scalar()
         return _utc(t) if t is not None else None
 
+    # --- Para el panel de control ------------------------------------------
+
+    def peleas_en_curso(self) -> list[PeleaGuardada]:
+        with self.engine.connect() as con:
+            filas = con.execute(select(peleas).order_by(peleas.c.ultima)).all()
+        return [PeleaGuardada(f.atacante, f.defensor, de_json(Pelea, f.estado), _utc(f.ultima))
+                for f in filas]
+
+    def invitaciones(self) -> list[dict]:
+        with self.engine.connect() as con:
+            filas = con.execute(select(invitaciones).order_by(invitaciones.c.usada.desc(),
+                                                              invitaciones.c.codigo)).all()
+        return [{"codigo": f.codigo, "jugador": f.jugador,
+                 "usada": _utc(f.usada).isoformat() if f.usada else None} for f in filas]
+
+    def agenda(self) -> list[tuple[str, datetime]]:
+        with self.engine.connect() as con:
+            filas = con.execute(select(agenda_ia).order_by(agenda_ia.c.proxima)).all()
+        return [(f.id, _utc(f.proxima)) for f in filas]
+
+    # --- Respaldos ------------------------------------------------------------
+
+    def exportar(self) -> dict:
+        """Todas las tablas en JSON: sirve igual para SQLite y para PostgreSQL."""
+        datos = {"version": 1}
+        with self.engine.connect() as con:
+            for tabla in metadata.sorted_tables:
+                filas = []
+                for f in con.execute(select(tabla)).mappings():
+                    filas.append({k: (_utc(v).isoformat() if isinstance(v, datetime) else v)
+                                  for k, v in f.items()})
+                datos[tabla.name] = filas
+        return datos
+
+    def importar(self, datos: dict) -> None:
+        """Carga un respaldo en una base vacía."""
+        if self.ids():
+            raise AccionInvalida("la base no está vacía: el respaldo se carga en una base nueva")
+        with self.engine.begin() as con:
+            for tabla in metadata.sorted_tables:  # en orden: primero los jugadores
+                filas = []
+                for f in datos.get(tabla.name, []):
+                    filas.append({k: (datetime.fromisoformat(v)
+                                      if isinstance(tabla.c[k].type, DateTime) and v else v)
+                                  for k, v in f.items()})
+                if filas:
+                    con.execute(insert(tabla), filas)
+
     def rival_en_pelea(self, id: str) -> str | None:
         """Con quién está peleando el jugador, sin bloquear: para saber a quién bloquear."""
         with self.engine.connect() as con:

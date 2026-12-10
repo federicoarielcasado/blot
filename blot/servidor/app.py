@@ -12,10 +12,13 @@ import asyncio
 import logging
 import random
 import secrets
+import time
+import traceback
 from collections.abc import Callable, Iterator
 from contextlib import asynccontextmanager, contextmanager
 from dataclasses import dataclass, field
 from datetime import datetime, timezone
+from pathlib import Path
 from typing import Any
 
 from fastapi import Depends, FastAPI, Header, HTTPException, Request
@@ -29,7 +32,9 @@ from blot.reglas.estado import AccionInvalida, Emblema, Jugador, nuevo_jugador
 from blot.reglas.organizacion import cambiar_identidad, fundar
 from blot.reglas.parametros import cargar
 from blot.reglas.rivales import hora_de_sugeridos, sugeridos, ver_rival
-from blot.servidor import ia, pvp
+from blot.servidor import admin, ia, pvp
+from blot.servidor.admin import respaldar
+from blot.servidor.monitor import Monitor
 from blot.servidor.acciones import AccionDesconocida, ArgumentosInvalidos, ejecutar, vista
 from blot.servidor.repositorio import Lote, PeleaGuardada, Repositorio
 from blot.servidor.serializacion import a_json
@@ -51,6 +56,9 @@ class Config:
     reloj: Callable[[], datetime] = _ahora_utc
     rng: Callable[[], random.Random] = random.SystemRandom
     ia_cada: float | None = 60.0            # segundos entre repasos de la agenda de la IA; None la apaga
+    ia_activa: bool = True                  # se puede pausar desde el panel
+    admin_token: str | None = None          # clave del panel de control; sin ella no hay /admin
+    respaldos: Path | None = None           # carpeta del respaldo diario; None lo apaga
 
 
 class Ingreso(BaseModel):
@@ -94,22 +102,54 @@ def crear_app(config: Config | None = None) -> FastAPI:
     p = cfg.params
     repo = Repositorio(cfg.url)
     repo.crear_tablas()
+    monitor = Monitor(cfg.reloj())
 
-    def turno_ia() -> int:
+    def turno_ia(forzar: bool = False) -> int:
         """Juega las sesiones de la IA que tocan, si el servidor y la temporada están abiertos."""
         ahora = cfg.reloj()
-        if cfg.respetar_horario and not temporada.servidor_abierto(ahora, params=p):
-            return 0
-        if cfg.inicio is not None and temporada.estado(cfg.inicio, ahora, params=p) != "en_curso":
-            return 0
-        return ia.correr(repo, ahora, cfg.rng(), p)
+        if not forzar:
+            if not app.state.ia_activa or app.state.mantenimiento:
+                return 0
+            if cfg.respetar_horario and not temporada.servidor_abierto(ahora, params=p):
+                return 0
+            if cfg.inicio is not None and temporada.estado(cfg.inicio, ahora, params=p) != "en_curso":
+                return 0
+        jugadas = ia.correr(repo, ahora, cfg.rng(), p)
+        for id, ataques in jugadas:
+            texto = f"{id} jugó su sesión"
+            if ataques:
+                texto += ": " + ", ".join(
+                    f"{a['negocio'] or 'ataque'} a {a['rival']} ({a['final']}, ${a['botin']:,})"
+                    for a in ataques)
+            monitor.evento(ahora, "ia", texto, jugador=id)
+        return len(jugadas)
+
+    def hacer_respaldo() -> Path | None:
+        if cfg.respaldos is None:
+            return None
+        ahora = cfg.reloj()
+        archivo = respaldar(repo, cfg.respaldos, ahora)
+        app.state.ultimo_respaldo = {"cuando": ahora.isoformat(), "archivo": archivo.name}
+        monitor.evento(ahora, "control", f"respaldo {archivo.name}")
+        return archivo
+
+    def respaldo_del_dia() -> None:
+        """Un respaldo por día local, el primero que se puede."""
+        if cfg.respaldos is None:
+            return
+        hoy = temporada.fecha_local(cfg.reloj(), p).isoformat()
+        if app.state.dia_respaldo != hoy:
+            hacer_respaldo()
+            app.state.dia_respaldo = hoy
 
     async def bucle_ia() -> None:
         while True:
-            try:
-                await asyncio.to_thread(turno_ia)
-            except Exception:  # un error de una sesión no apaga a la IA entera
-                log.exception("falló un turno de la IA")
+            for tarea, nombre in ((turno_ia, "un turno de la IA"), (respaldo_del_dia, "el respaldo")):
+                try:
+                    await asyncio.to_thread(tarea)
+                except Exception:  # un error no apaga a la IA ni a los respaldos
+                    log.exception("falló %s", nombre)
+                    monitor.error(cfg.reloj(), nombre, traceback.format_exc())
             await asyncio.sleep(cfg.ia_cada)
 
     @asynccontextmanager
@@ -123,6 +163,29 @@ def crear_app(config: Config | None = None) -> FastAPI:
     app.state.turno_ia = turno_ia
     app.state.repo = repo
     app.state.config = cfg
+    app.state.monitor = monitor
+    app.state.mantenimiento = False
+    app.state.ia_activa = cfg.ia_activa
+    app.state.ultimo_respaldo = None
+    app.state.dia_respaldo = None
+    admin.montar(app, repo, cfg, monitor, turno_ia, hacer_respaldo)
+
+    @app.middleware("http")
+    async def medir(request: Request, call_next):
+        """Tiempo, resultado y jugador de cada pedido, para el panel."""
+        t0 = time.perf_counter()
+        try:
+            respuesta = await call_next(request)
+        except Exception:
+            monitor.error(cfg.reloj(), request.url.path, traceback.format_exc())
+            raise
+        ruta = request.scope.get("route")
+        camino = getattr(ruta, "path", request.url.path)
+        if not camino.startswith(("/admin", "/salud")):
+            monitor.pedido(f"{request.method} {camino}", respuesta.status_code,
+                           (time.perf_counter() - t0) * 1000, cfg.reloj(),
+                           getattr(request.state, "jugador", None))
+        return respuesta
 
     @app.exception_handler(AccionInvalida)
     async def _accion_invalida(_: Request, e: AccionInvalida) -> JSONResponse:
@@ -131,6 +194,8 @@ def crear_app(config: Config | None = None) -> FastAPI:
     def ahora_abierto() -> datetime:
         """El momento del pedido; falla si el servidor está cerrado o la temporada terminó."""
         ahora = cfg.reloj()
+        if app.state.mantenimiento:
+            raise HTTPException(503, "el servidor está en mantenimiento; volvé en un rato")
         if cfg.respetar_horario and not temporada.servidor_abierto(ahora, params=p):
             abre, cierra = p["temporada"]["horario_servidor"]
             raise HTTPException(503, f"el servidor abre de {abre} a {cierra}")
@@ -142,11 +207,12 @@ def crear_app(config: Config | None = None) -> FastAPI:
                 raise HTTPException(403, "la temporada todavía no empezó")
         return ahora
 
-    def jugador_id(authorization: str = Header(default="")) -> str:
+    def jugador_id(request: Request, authorization: str = Header(default="")) -> str:
         token = authorization.removeprefix("Bearer ").strip()
         id = repo.id_por_token(token) if token else None
         if id is None:
             raise HTTPException(401, "falta iniciar sesión")
+        request.state.jugador = id
         return id
 
     def ocupados(propio: str) -> tuple[set[str], set[Emblema]]:
@@ -191,6 +257,7 @@ def crear_app(config: Config | None = None) -> FastAPI:
         """Canjea una invitación: crea al jugador y devuelve su token."""
         j = nuevo_jugador(ahora, id=secrets.token_hex(6), params=p)
         token = repo.canjear(datos.codigo, j, ahora)
+        monitor.evento(ahora, "ingreso", f"entró un jugador nuevo ({j.id})", jugador=j.id)
         return {"token": token, "id": j.id}
 
     @app.get("/estado")
@@ -210,6 +277,7 @@ def crear_app(config: Config | None = None) -> FastAPI:
             j = fundar(lote[id], datos.nombre, datos.emblema.emblema(), ahora,
                        nombres_ocupados=nombres, emblemas_ocupados=emblemas, params=p)
             lote.guardar(j)
+        monitor.evento(ahora, "organizacion", f"{id} fundó «{j.nombre}»", jugador=id)
         return vista(j, ahora, p)
 
     @app.post("/organizacion/cambio")
@@ -237,6 +305,7 @@ def crear_app(config: Config | None = None) -> FastAPI:
             except ArgumentosInvalidos as e:
                 raise HTTPException(422, str(e)) from None
             lote.guardar(j)
+        monitor.evento(ahora, "accion", f"{j.nombre or id}: {accion}", jugador=id)
         return vista(j, ahora, p)
 
     # --- Rivales ---------------------------------------------------------
@@ -282,11 +351,15 @@ def crear_app(config: Config | None = None) -> FastAPI:
                                   negocio=datos.negocio, params=p)
             if pelea.final is not None:  # golpe a un negocio sin guardia: sale bien solo
                 res = pvp.terminar(lote, a, d, pelea, ahora, cfg.rng(), p)
+                monitor.evento(ahora, "pelea", f"{id} golpeó {datos.negocio} de {datos.rival} "
+                               f"sin guardia (${res.botin:,})", jugador=id)
                 return {"pelea": None, "resultado": a_json(res)}
             lote.guardar(a)
             lote.guardar(d)
             lote.guardar_pelea(id, datos.rival, pelea, ahora)
             pg = PeleaGuardada(id, datos.rival, pelea, ahora)
+        monitor.evento(ahora, "pelea", f"{id} empezó {'un golpe' if datos.negocio else 'un ataque'} "
+                       f"contra {datos.rival}", jugador=id)
         return {"pelea": pvp.vista_pelea(pg, id), "resultado": None}
 
     @app.post("/pelea/ronda")
@@ -303,6 +376,8 @@ def crear_app(config: Config | None = None) -> FastAPI:
                 return {"pelea": pvp.vista_pelea(pg, id), "resultado": None}
             res = pvp.terminar(lote, lote[pg.atacante], lote[pg.defensor], pelea, ahora,
                                cfg.rng(), p)
+        monitor.evento(ahora, "pelea", f"{pg.atacante} contra {pg.defensor}: {res.final} en "
+                       f"{len(pelea.rondas)} rondas (${res.botin:,})", jugador=id)
         return {"pelea": pvp.vista_pelea(pg, id), "resultado": a_json(res)}
 
     # --- Ranking y cierre ------------------------------------------------

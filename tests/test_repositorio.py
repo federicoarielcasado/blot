@@ -59,3 +59,20 @@ def test_jugador_inexistente(repo):
     with pytest.raises(KeyError):
         with repo.bloquear("nadie"):
             pass
+
+
+def test_respaldo_completo_se_restaura_igual(repo):
+    from blot.servidor.repositorio import Repositorio
+
+    codigo, _ = repo.crear_invitaciones(2)
+    repo.canjear(codigo, nuevo_jugador(T0, id="a", params=P), T0)
+    repo.agregar(replace(nuevo_jugador(T0, id="ia-1", es_ia=True, params=P), nombre="Los Paz"))
+    repo.agendar("ia-1", T0)
+    datos = repo.exportar()
+    otra = Repositorio()
+    otra.crear_tablas()
+    otra.importar(datos)
+    assert otra.todos() == repo.todos()
+    assert otra.invitaciones() == repo.invitaciones() and otra.agenda() == repo.agenda()
+    with pytest.raises(AccionInvalida):
+        otra.importar(datos)  # solo sobre una base vacía
