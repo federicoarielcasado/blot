@@ -186,6 +186,7 @@ class Jugador:
     defensa: tuple[ReglaDefensa, ...] = ()
     marca_hasta: datetime | None = None  # «atacado hace poco», visible para todos
     historial: tuple[RegistroPelea, ...] = ()  # peleas de las últimas 24 h
+    peleas: dict[str, int] = field(default_factory=dict)  # en la temporada: «gano», «perdio», «escape»…
     candidatos: tuple[Candidato, ...] = ()  # los secuaces que se ofrecen hoy
     candidatos_dia: date | None = None  # día local en que se sortearon
 

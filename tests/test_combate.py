@@ -381,3 +381,11 @@ def test_poder_del_guardia_y_refuerzo_de_la_banda():
     _, _, pelea = iniciar(jugador("a"), d, T0, negocio="punto_de_venta")
     banda = P["jugador"]["poder_base"] + P["armas"]["catalogo"]["navaja"]["poder"] + P["secuaces"]["poder_base"]
     assert pelea.refuerzo == pytest.approx(banda * g["refuerzo_banda"])
+
+
+def test_las_peleas_se_cuentan_en_la_temporada():
+    import random
+
+    a, d, pelea = iniciar(jugador("a"), con_caja("d"), T0, negocio="punto_de_venta")
+    a, d, _ = cerrar(a, d, pelea, T0, random.Random(0))
+    assert a.peleas == {"gano": 1} and d.peleas == {"perdio": 1}

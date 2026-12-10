@@ -519,6 +519,11 @@ def _robar_objeto(ganador: Jugador, perdedor: Jugador, rng: random.Random,
     return ganador, perdedor, objeto
 
 
+def _contar(peleas: dict[str, int], resultado: str) -> dict[str, int]:
+    """Suma la pelea al conteo de la temporada, para el resumen del cierre."""
+    return {**peleas, resultado: peleas.get(resultado, 0) + 1}
+
+
 def cerrar(
     atacante: Jugador,
     defensor: Jugador,
@@ -620,9 +625,11 @@ def cerrar(
     resultado_atk = {"gana_atacante": "gano", "gana_defensor": "perdio"}.get(final, final)
     resultado_def = {"gana_atacante": "perdio", "gana_defensor": "gano"}.get(final, final)
     atacante = replace(atacante, historial=tuple(_recientes(atacante, ahora)) + (
-        RegistroPelea(defensor.id, ahora, "ataque", pelea.tipo, resultado_atk, botin),))
+        RegistroPelea(defensor.id, ahora, "ataque", pelea.tipo, resultado_atk, botin),),
+        peleas=_contar(atacante.peleas, resultado_atk))
     defensor = replace(defensor, historial=tuple(_recientes(defensor, ahora)) + (
-        RegistroPelea(atacante.id, ahora, "defensa", pelea.tipo, resultado_def, -botin),))
+        RegistroPelea(atacante.id, ahora, "defensa", pelea.tipo, resultado_def, -botin),),
+        peleas=_contar(defensor.peleas, resultado_def))
 
     return atacante, defensor, Resultado(
         final, botin, math.floor(resp_atk), math.floor(resp_def), objeto, heridos
