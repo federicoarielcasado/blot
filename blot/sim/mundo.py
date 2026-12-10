@@ -25,16 +25,14 @@ from blot.reglas.combate import (
     es_novato,
     iniciar,
     jugar_ronda,
-    miembros_en_casa,
     motivo_no_puede_atacar,
-    poder_banda,
-    poder_guardia,
     probabilidad_victoria,
     programar_defensa,
 )
 from blot.reglas.estado import TIPOS_NEGOCIO, Jugador, ReglaDefensa, nuevo_jugador
 from blot.reglas.mercado import comprar
 from blot.reglas.parametros import cargar
+from blot.reglas.rivales import probabilidad_estimada as probabilidad
 from blot.reglas.tiempo import avanzar
 from blot.sim.simulacion import (
     DIA,
@@ -103,27 +101,6 @@ class Mundo:
 
 
 # --- Elegir el blanco ----------------------------------------------------
-
-
-def probabilidad(atacante: Jugador, defensor: Jugador, ahora: datetime, negocio: str | None,
-                 p: dict) -> tuple[float, str]:
-    """La mejor probabilidad que ve el atacante y con qué enfoque.
-
-    No cuenta lo que no se ve: las reglas de defensa del rival (llamar a la
-    banda, resguardar la caja).
-    """
-    if negocio is None:
-        defensa = poder_banda(defensor, miembros_en_casa(defensor, ahora), None, p)
-    else:
-        n = defensor.negocio(negocio)
-        if not n.defendido(ahora):
-            return 1.0, "frontal"
-        defensa = poder_guardia(n, p)
-    miembros = miembros_en_casa(atacante, ahora)
-    return max(
-        (probabilidad_victoria(poder_banda(atacante, miembros, e, p), defensa, params=p), e)
-        for e in p["combate"]["enfoques"]
-    )
 
 
 def blancos(m: Mundo, j: Jugador, ahora: datetime, p: dict) -> list[tuple]:

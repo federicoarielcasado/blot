@@ -315,6 +315,8 @@ resguardar_caja_defensa = -0.20
 
 [pvp]
 rivales_sugeridos = 5
+ancho_probabilidad = 0.15           # provisorio: antes de atacar se ve un rango de este ancho (60–75%)
+franjas_salud = [0.70, 0.35]        # provisorio: intacto desde 70% de la salud máxima, golpeado desde 35%, malherido debajo
 rango_niveles = 3
 rango_porcentaje = 0.30             # se usa el mayor de los dos
 botin_efectivo_sucio = 0.10
