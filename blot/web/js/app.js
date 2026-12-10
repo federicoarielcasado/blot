@@ -1,8 +1,9 @@
 // Punto de entrada: decide qué pantalla mostrar según la sesión y el estado del jugador.
 
-import { api, cerrarSesion, ErrorApi, token } from "./api.js";
+import { accion, api, cerrarSesion, ErrorApi, token } from "./api.js";
 import { pantallaEntrar } from "./pantallas/entrar.js";
 import { pantallaFundar } from "./pantallas/fundar.js";
+import { pantallaLlegada } from "./pantallas/bienvenida.js";
 import { pantallaCierre } from "./pantallas/ranking.js";
 import { Juego } from "./juego.js";
 import { el, logo } from "./util.js";
@@ -17,8 +18,11 @@ export async function arrancar() {
   if (!token()) return pantallaEntrar(raiz, arrancar);
   try {
     catalogo ??= await api("/catalogo");
-    const estado = await api("/estado");
+    let estado = await api("/estado");
+    const paso = estado.bienvenida?.paso;
+    if (paso === "llegada") return pantallaLlegada(raiz, arrancar);
     if (!estado.jugador.nombre) return pantallaFundar(raiz, estado, catalogo, arrancar);
+    if (paso === "organizacion") estado = { ...estado, ...(await accion("bienvenida_seguir")) };
     juego = new Juego(raiz, estado, catalogo, { alCerrar: cerrado });
   } catch (e) {
     if (e instanceof ErrorApi && e.estado === 401) {

@@ -205,7 +205,7 @@ input[type=text]:focus { outline: none; border-color: var(--acento); }
 
 /* --- Aviso flotante ------------------------------------------------------- */
 #aviso {
-  position: fixed; right: 24px; bottom: 24px; z-index: 50; max-width: 420px; padding: 12px 16px;
+  position: fixed; left: 50%; transform: translateX(-50%); bottom: 24px; z-index: 50; max-width: 420px; padding: 12px 16px;
   background: var(--tarjeta2); border: 1px solid var(--borde); border-left: 3px solid var(--acento); border-radius: 8px;
   box-shadow: 0 10px 30px #0008;
 }
@@ -330,3 +330,20 @@ input.numero {
 .cierre h1 { font-family: var(--titulo); font-weight: 400; font-size: 46px; letter-spacing: 2px; margin: 0; text-align: center; }
 .cierre .ambiente, .cierre .logo-caja { text-align: center; }
 .dos-iguales { grid-template-columns: 1fr 1fr; }
+
+/* --- Bienvenida ----------------------------------------------------------- */
+.guia {
+  position: fixed; right: 24px; bottom: 24px; z-index: 20; width: 360px;
+  background: #121316f5; border: 1px solid var(--acento); border-radius: var(--radio);
+  padding: 16px 18px; box-shadow: 0 12px 40px #000a; display: grid; gap: 8px;
+}
+.guia .rotulo { display: flex; align-items: center; font-size: 11px; letter-spacing: 1.3px; text-transform: uppercase; color: var(--acento); }
+.guia h3 { margin: 0; font-family: var(--titulo); font-weight: 400; font-size: 26px; letter-spacing: 1px; }
+.guia p { margin: 0; font-size: 14px; line-height: 1.45; color: var(--texto); }
+.guia .pie { flex-wrap: wrap; margin-top: 4px; }
+.guia.cumplido { border-color: var(--ok); }
+.contenido:has(+ div > .guia) { padding-bottom: 260px; }  /* que la guía no tape el final de la página */
+button.enlace { background: none; border: 0; padding: 0; color: var(--suave); text-decoration: underline; text-transform: none; letter-spacing: 0; font-weight: 400; }
+button.enlace:hover { color: var(--texto); background: none; }
+.llegada-frase { font-size: 18px; line-height: 1.6; min-height: 5em; }
+.ayuda { background: #4fb3bf14; border-left: 3px solid var(--acento); padding: 10px 14px; border-radius: 6px; font-size: 14px; line-height: 1.45; margin: 12px 0; }

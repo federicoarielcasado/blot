@@ -14,6 +14,7 @@ import { pantallaInventario } from "./pantallas/inventario.js";
 import { pantallaMercado } from "./pantallas/mercado.js";
 import { pantallaCombate } from "./pantallas/combate.js";
 import { pantallaRanking } from "./pantallas/ranking.js";
+import { guia, pantallaPractica } from "./pantallas/bienvenida.js";
 import { PESTANAS } from "./textos.js";
 import { avisar, capital, el, fmt, html, logo, plata } from "./util.js";
 
@@ -133,7 +134,8 @@ export class Juego {
       c.pestanas,
     );
     this.contenido = el("main", { class: "contenido" });
-    this.raiz.replaceChildren(cabecera, this.contenido);
+    this.guia = el("div");
+    this.raiz.replaceChildren(cabecera, this.contenido, this.guia);
     this.pintarCabecera();
     if (!j) return;
   }
@@ -188,12 +190,13 @@ export class Juego {
 
   ruta() {
     const r = location.hash.slice(1);
-    return PESTANAS.some(([clave]) => clave === r) ? r : "inicio";
+    return r in PANTALLAS ? r : "inicio";  // las pestañas y alguna pantalla suelta, como la práctica
   }
 
   /** Pinta la pestaña actual. Con `arriba`, vuelve al principio de la página. */
   mostrar(arriba = true) {
     this.pintarPestanas();
+    this.guia.replaceChildren(...[guia(this)].filter(Boolean));
     // Un refresco automático no pisa lo que el jugador está escribiendo.
     const foco = document.activeElement;
     if (!arriba && foco && this.contenido.contains(foco) && ["INPUT", "SELECT", "TEXTAREA"].includes(foco.tagName)) return;
@@ -208,5 +211,5 @@ export class Juego {
 const PANTALLAS = {
   inicio: pantallaInicio, trabajos: pantallaTrabajos, negocios: pantallaNegocios,
   banda: pantallaBanda, inventario: pantallaInventario, mercado: pantallaMercado, combate: pantallaCombate,
-  ranking: pantallaRanking,
+  ranking: pantallaRanking, practica: pantallaPractica,
 };

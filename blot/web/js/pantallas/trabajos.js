@@ -152,13 +152,23 @@ export function efecto(e) {
   return partes.length ? partes.join(", ") : "sin consecuencias";
 }
 
+const AYUDA_VISTA = "blot.ayuda_imprevisto";
+
 function tarjetaImprevisto(juego, imp, relojes) {
   const { jugador: j } = juego.estado;
   const tr = j.trabajos.find((x) => x.id === imp.trabajo_id);
   const datos = juego.catalogo.imprevistos.tipos[imp.tipo];
   const vence = el("span", { class: "suave", style: { fontSize: "13px" } });
   relojes.push(() => { vence.textContent = `Respondé en ${duracion(new Date(imp.vence) - juego.ahora())} · si no, se aplica la opción segura`; });
-  const responder = (opcion) => juego.hacer("responder", { trabajo_id: imp.trabajo_id, opcion }, "Ya saben qué hacer.");
+  const responder = (opcion) => {
+    localStorage.setItem(AYUDA_VISTA, "1");
+    return juego.hacer("responder", { trabajo_id: imp.trabajo_id, opcion }, "Ya saben qué hacer.");
+  };
+  // El primer imprevisto llega con una ayuda, esa única vez.
+  const ayuda = localStorage.getItem(AYUDA_VISTA) ? null : el("div", { class: "ayuda" },
+    el("strong", {}, "Tu primer imprevisto. "),
+    "En medio del trabajo pasó algo y la banda espera que decidas. La arriesgada puede salir mejor o peor; la segura cuesta un poco y no falla. ",
+    "Con el objeto justo aparece una tercera salida, mejor que las dos. Si no respondés a tiempo, se aplica la segura.");
   const opcion = (clave, rotulo, titulo, texto, extra) => {
     const b = el("button", { class: "opcion-imprevisto " + clave }, el("small", {}, rotulo), el("strong", {}, titulo), el("span", {}, texto), extra);
     b.onclick = () => { b.disabled = true; responder(clave); };
@@ -185,6 +195,7 @@ function tarjetaImprevisto(juego, imp, relojes) {
       el("img", { src: `/arte/ilus/imprevistos/imprevisto_${imp.tipo}.webp`, alt: "" }),
       el("div", {}, el("div", { class: "nombre" }, TRABAJOS[tr?.nombre] ?? "Un trabajo en curso"),
         el("p", { class: "ambiente" }, RELATOS[imp.tipo] ?? ""))),
+    ayuda,
     el("div", { class: "opciones-imprevisto" }, ...opciones));
 }
 
